@@ -45,15 +45,10 @@
                         <v-chip small label :color="endlessOn ? 'success' : undefined" class="mb-2">
                             {{ endlessOn ? `On · ${endlessMode}` : 'Off' }}
                         </v-chip>
-                        <div v-if="chains.length === 0" class="text-caption text--secondary">
-                            No chains set. The match mode picks the next spool. Open a slot to set a takeover order.
-                        </div>
-                        <div v-for="chain in chains" :key="chain.tool" class="d-flex align-center flex-wrap mb-1">
-                            <v-chip small label class="mr-2">T{{ chain.tool }}</v-chip>
-                            <v-icon small>{{ mdiChevronRight }}</v-icon>
-                            <v-chip v-for="next in chain.next" :key="next" small label outlined class="ml-1">
-                                T{{ next }}
-                            </v-chip>
+                        <ace-runout-groups show-empty />
+                        <div v-if="endlessOn && !runoutOrderSupported" class="text-caption text--secondary">
+                            The match mode picks the next spool. Update the ACE driver to choose the order of identical
+                            spools.
                         </div>
                     </v-card-text>
                 </panel>
@@ -87,22 +82,31 @@
 
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
-import { mdiAllInclusive, mdiChevronRight, mdiContentCut, mdiDatabase, mdiHeartPulse, mdiTrayFull } from '@mdi/js'
+import { mdiAllInclusive, mdiContentCut, mdiDatabase, mdiHeartPulse, mdiTrayFull } from '@mdi/js'
 import AceMixin, { aceUi } from '@/components/mixins/ace'
 import Panel from '@/components/ui/Panel.vue'
 import AceDialogs from '@/components/ace/AceDialogs.vue'
 import AceHealth from '@/components/ace/AceHealth.vue'
 import AceProgress from '@/components/ace/AceProgress.vue'
 import AceRackUnit from '@/components/ace/AceRackUnit.vue'
+import AceRunoutGroups from '@/components/ace/AceRunoutGroups.vue'
 import AceSettingsMenu from '@/components/ace/AceSettingsMenu.vue'
 import AceStatusRow from '@/components/ace/AceStatusRow.vue'
 
 @Component({
-    components: { Panel, AceDialogs, AceHealth, AceProgress, AceRackUnit, AceSettingsMenu, AceStatusRow },
+    components: {
+        Panel,
+        AceDialogs,
+        AceHealth,
+        AceProgress,
+        AceRackUnit,
+        AceRunoutGroups,
+        AceSettingsMenu,
+        AceStatusRow,
+    },
 })
 export default class PageAce extends Mixins(AceMixin) {
     mdiAllInclusive = mdiAllInclusive
-    mdiChevronRight = mdiChevronRight
     mdiContentCut = mdiContentCut
     mdiDatabase = mdiDatabase
     mdiHeartPulse = mdiHeartPulse
@@ -118,10 +122,8 @@ export default class PageAce extends Mixins(AceMixin) {
         return this.aceManager?.endless_spool_match_mode ?? 'exact'
     }
 
-    get chains(): { tool: number; next: number[] }[] {
-        return Object.entries(this.aceManager?.endless_chain ?? {})
-            .map(([tool, next]) => ({ tool: Number(tool), next }))
-            .sort((a, b) => a.tool - b.tool)
+    get runoutOrderSupported(): boolean {
+        return Array.isArray(this.aceManager?.runout_order)
     }
 
     get toolsTitle(): string {

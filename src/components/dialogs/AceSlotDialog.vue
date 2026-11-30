@@ -73,44 +73,6 @@
 
                 <v-divider class="my-4" />
 
-                <div class="text-subtitle-2 mb-1">If this spool runs out</div>
-                <v-select
-                    v-model="chain"
-                    :items="chainItems"
-                    item-value="tool"
-                    item-disabled="disabled"
-                    multiple
-                    small-chips
-                    deletable-chips
-                    dense
-                    outlined
-                    hide-details
-                    label="Take over with, in this order"
-                    :placeholder="endlessEnabled ? 'Use the match mode' : 'Endless spool is off'">
-                    <template #item="{ item }">
-                        <div class="ace-swatch ace-swatch--small mr-2" :style="{ backgroundColor: item.color }" />
-                        {{ item.text }}
-                    </template>
-                </v-select>
-                <div class="d-flex align-center mt-1">
-                    <span class="text-body-2">
-                        Leave empty to use the endless spool match mode. If none of the chosen spools is ready, the
-                        match mode is used.
-                    </span>
-                    <v-spacer />
-                    <v-btn
-                        small
-                        outlined
-                        color="primary"
-                        class="ml-2"
-                        :disabled="!klipperReadyForGui"
-                        @click="saveChain">
-                        Save chain
-                    </v-btn>
-                </div>
-
-                <v-divider class="my-4" />
-
                 <div class="text-subtitle-2 mb-1">Slot actions</div>
                 <div v-if="moveBlockedReason" class="text-body-2 warning--text mb-2">{{ moveBlockedReason }}</div>
                 <div class="d-flex flex-wrap ace-actions">
@@ -252,7 +214,6 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
     temp = 210
     color = '#FFFFFF'
     preset = ''
-    chain: number[] = []
     error = ''
     moveLength = 50
     moveSpeed = 25
@@ -316,20 +277,12 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
         return this.klipperReadyForGui && this.aceEnabled && !(this.printerIsPrinting && !this.feeding)
     }
 
-    get endlessEnabled(): boolean {
-        return this.aceManager?.endless_spool_enabled === true
-    }
-
     get materials(): string[] {
         return [...new Set([...ACE_MATERIALS, ...this.aceLibrary.map((f) => f.material)])]
     }
 
     get profileItems(): { value: string; text: string }[] {
         return this.aceLibrary.map((f) => ({ value: f.id, text: `${aceFilamentLabel(f) || f.material} · ${f.temp}°C` }))
-    }
-
-    get chainItems() {
-        return this.aceSlotTargets.filter((target) => target.tool !== this.tool)
     }
 
     get moveBlockedReason(): string {
@@ -365,7 +318,6 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
         this.temp = known && !this.empty && (s.temp ?? 0) <= 300 ? (s.temp ?? 210) : aceDefaultTemp(this.material)
         this.color = this.empty ? '#FFFFFF' : aceRgbToHex(s.color)
         this.preset = s.custom_name && s.custom_name !== s.material ? s.custom_name : ''
-        this.chain = [...(this.aceManager?.endless_chain?.[String(this.tool)] ?? [])]
         this.error = ''
         this.$nextTick(() => (this.applying = false))
     }
@@ -418,13 +370,10 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
             temp: Math.round(this.temp),
             preset: (this.preset ?? '').trim(),
             rfidSkus: this.rfid && this.slotState.sku ? [this.slotState.sku] : [],
+            source: 'user',
         })
         this.$store.dispatch('gui/saveSetting', { name: 'ace.filaments', value: library })
         this.$toast.success('Profile saved to the ACE filament library')
-    }
-
-    saveChain(): void {
-        this.aceSend(`ACE_SET_ENDLESS_CHAIN TOOL=${this.tool} NEXT=${this.chain.join(',')}`, 'ace_chain')
     }
 
     run(gcode: string, close = false): void {
@@ -457,17 +406,6 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
 </script>
 
 <style scoped>
-.ace-swatch {
-    border-radius: 50%;
-    border: 1px solid rgba(128, 128, 128, 0.6);
-}
-
-.ace-swatch--small {
-    width: 20px;
-    height: 20px;
-    flex: none;
-}
-
 .ace-actions > * {
     margin: 0 6px 6px 0;
 }

@@ -21,7 +21,8 @@
                 <v-text-field
                     v-model="search"
                     :prepend-inner-icon="mdiMagnify"
-                    label="Search"
+                    label="Search brand, name or material"
+                    :hint="search ? `${filtered.length} of ${aceLibrary.length} profiles` : ''"
                     clearable
                     outlined
                     dense
@@ -43,7 +44,9 @@
                         </v-list-item-action>
                     </v-list-item>
                 </v-list>
-                <p v-else class="text-center text--secondary my-6">No profiles yet.</p>
+                <p v-else class="text-center text--secondary my-6">
+                    {{ aceLibrary.length ? 'No profile matches the search.' : 'No profiles yet.' }}
+                </p>
             </v-card-text>
 
             <!-- editor -->
@@ -90,6 +93,22 @@
                     </v-col>
                     <v-col cols="12">
                         <ace-color-picker v-model="editing.color" label="Color" />
+                    </v-col>
+                    <v-col cols="12" class="text-subtitle-2 pb-0">Optional details</v-col>
+                    <v-col v-for="field in optionalFields" :key="field.key" cols="6" sm="4">
+                        <v-text-field
+                            v-model="editing[field.key]"
+                            type="number"
+                            :min="field.min"
+                            :max="field.max"
+                            :step="field.step"
+                            :suffix="field.suffix"
+                            :label="field.label"
+                            placeholder="not set"
+                            persistent-placeholder
+                            outlined
+                            dense
+                            hide-details />
                     </v-col>
                 </v-row>
                 <v-alert v-if="error" dense text type="error" class="mt-2 mb-0">{{ error }}</v-alert>
@@ -139,7 +158,19 @@ import {
     aceNormalizeSku,
 } from '@/plugins/aceHelpers'
 
-type EditingProfile = AceFilament & { isNew: boolean }
+type OptionalKey = 'minTemp' | 'maxTemp' | 'pressureAdvance' | 'maxFlow' | 'nominalLengthM'
+
+// The form keeps what was typed; save() turns it into numbers or unset.
+type EditingProfile = Omit<AceFilament, OptionalKey> &
+    Partial<Record<OptionalKey, number | string>> & { isNew: boolean }
+
+const OPTIONAL_FIELDS: { key: OptionalKey; label: string; suffix: string; min: number; max: number; step: number }[] = [
+    { key: 'minTemp', label: 'Min nozzle', suffix: '°C', min: 1, max: 350, step: 1 },
+    { key: 'maxTemp', label: 'Max nozzle', suffix: '°C', min: 1, max: 350, step: 1 },
+    { key: 'pressureAdvance', label: 'Pressure advance', suffix: '', min: 0, max: 2, step: 0.001 },
+    { key: 'maxFlow', label: 'Max flow', suffix: 'mm³/s', min: 0.1, max: 100, step: 0.1 },
+    { key: 'nominalLengthM', label: 'Spool length', suffix: 'm', min: 1, max: 2000, step: 1 },
+]
 
 @Component({ components: { AceColorPicker, ConfirmationDialog } })
 export default class AceFilamentLibraryDialog extends Mixins(AceMixin) {
@@ -158,6 +189,7 @@ export default class AceFilamentLibraryDialog extends Mixins(AceMixin) {
     editing: EditingProfile | null = null
     deleting: AceFilament | null = null
     error = ''
+    readonly optionalFields = OPTIONAL_FIELDS
 
     get heading(): string {
         if (!this.editing) return 'ACE filament library'
@@ -199,6 +231,9 @@ export default class AceFilamentLibraryDialog extends Mixins(AceMixin) {
 
     details(f: AceFilament): string {
         const parts = [`${f.material} · ${f.temp}°C`]
+        if (f.minTemp !== undefined || f.maxTemp !== undefined) {
+            parts.push(`range ${f.minTemp ?? '?'}–${f.maxTemp ?? '?'}°C`)
+        }
         if (f.preset) parts.push(f.preset)
         if ((f.rfidSkus ?? []).length) parts.push(`RFID ${f.rfidSkus.join(', ')}`)
         return parts.join(' · ')
@@ -216,6 +251,12 @@ export default class AceFilamentLibraryDialog extends Mixins(AceMixin) {
             temp: values.temp && values.temp > 0 && values.temp <= 300 ? values.temp : aceDefaultTemp(material),
             preset: values.preset ?? '',
             rfidSkus: values.rfidSkus ?? [],
+            minTemp: values.minTemp,
+            maxTemp: values.maxTemp,
+            pressureAdvance: values.pressureAdvance,
+            maxFlow: values.maxFlow,
+            nominalLengthM: values.nominalLengthM,
+            source: 'user',
             isNew: true,
         }
     }
@@ -239,6 +280,22 @@ export default class AceFilamentLibraryDialog extends Mixins(AceMixin) {
             return
         }
 
+        const optional: Partial<Record<OptionalKey, number>> = {}
+        for (const field of OPTIONAL_FIELDS) {
+            const raw = e[field.key]
+            if (raw === undefined || raw === null || String(raw).trim() === '') continue
+            const value = Number(raw)
+            if (!Number.isFinite(value) || value < field.min || value > field.max) {
+                this.error = `${field.label} must be ${field.min}-${field.max}${field.suffix ? ' ' + field.suffix : ''}`
+                return
+            }
+            optional[field.key] = value
+        }
+        if (optional.minTemp !== undefined && optional.maxTemp !== undefined && optional.minTemp > optional.maxTemp) {
+            this.error = 'Min nozzle temperature is above the max'
+            return
+        }
+
         const skus = [...new Set((e.rfidSkus ?? []).map(aceNormalizeSku).filter(Boolean))]
         const clash = this.aceLibrary.find(
             (f) => f.id !== e.id && (f.rfidSkus ?? []).some((s) => skus.includes(aceNormalizeSku(s)))
@@ -257,6 +314,8 @@ export default class AceFilamentLibraryDialog extends Mixins(AceMixin) {
             temp,
             preset: (e.preset ?? '').trim(),
             rfidSkus: skus,
+            ...optional,
+            source: e.source ?? 'user',
         }
         this.store([...this.aceLibrary.filter((f) => f.id !== e.id), profile])
         this.editing = null
