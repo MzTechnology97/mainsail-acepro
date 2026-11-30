@@ -158,6 +158,12 @@ export const getDefaultState = (): GuiState => {
         navigation: {
             entries: [],
         },
+        ace: {
+            filaments: [],
+            layout: 'grid',
+            mapPresets: [],
+            fileMappings: {},
+        },
         uiSettings: {
             mode: defaultMode,
             theme: defaultTheme,

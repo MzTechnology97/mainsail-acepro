@@ -605,6 +605,9 @@
         "Headline": "Manual Probe"
     },
     "Panels": {
+        "AcePanel": {
+            "Headline": "ACE Pro"
+        },
         "AfcPanel": {
             "AfcSettings": "AFC-Settings",
             "BrushNozzle": "Brush Nozzle",
@@ -1100,6 +1103,7 @@
         "TurnDeviceOn": "Turn {device} on"
     },
     "Router": {
+        "ACE Pro": "ACE Pro",
         "Console": "Console",
         "Dashboard": "Dashboard",
         "G-Code Files": "G-Code Files",

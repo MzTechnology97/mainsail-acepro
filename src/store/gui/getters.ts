@@ -87,6 +87,11 @@ export const getters: GetterTree<GuiState, RootState> = {
             allPanels = allPanels.filter((name) => name !== 'spoolman')
         }
 
+        // remove ace panel, if the acepro-any-klipper driver is not loaded
+        if (!rootState.printer?.ace) {
+            allPanels = allPanels.filter((name) => name !== 'ace')
+        }
+
         // remove afc panel, if no AFC module exists in Klipper
         if (!rootState.printer?.AFC) {
             allPanels = allPanels.filter((name) => name !== 'afc')
