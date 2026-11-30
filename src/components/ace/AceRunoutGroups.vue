@@ -240,7 +240,6 @@ export default class AceRunoutGroups extends Mixins(AceMixin) {
 .ace-runout-group {
     padding: 8px 10px;
     border: 1px solid rgba(128, 128, 128, 0.28);
-    border-left: 4px solid var(--ace-group-color, var(--v-primary-base));
     border-radius: 8px;
     background: rgba(128, 128, 128, 0.07);
 }
@@ -251,9 +250,7 @@ export default class AceRunoutGroups extends Mixins(AceMixin) {
 
 .ace-runout-group--active,
 .ace-runout-group--editing {
-    border-top-color: var(--v-primary-base);
-    border-right-color: var(--v-primary-base);
-    border-bottom-color: var(--v-primary-base);
+    border-color: var(--v-primary-base);
 }
 
 .ace-runout-group-head {
