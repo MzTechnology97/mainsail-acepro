@@ -1,7 +1,7 @@
 <template>
     <v-dialog
         v-model="showDialog"
-        :max-width="400"
+        :max-width="existsAce ? 640 : 400"
         content-class="overflow-x-hidden"
         @click:outside="closeDialog"
         @keydown.esc="closeDialog">
@@ -13,6 +13,12 @@
                     {{ question }}
                 </p>
             </v-card-text>
+            <start-print-dialog-ace
+                v-if="existsAce"
+                ref="aceStep"
+                :file="file"
+                :filename="fullFilename"
+                @close="closeDialog" />
             <start-print-dialog-afc v-if="afcExists" :file="file" />
             <start-print-dialog-mmu v-else-if="existsMmu" :file="file" />
             <start-print-dialog-spoolman v-else-if="existsSpoolman" :file="file" />
@@ -21,11 +27,7 @@
             <v-card-actions>
                 <v-spacer />
                 <v-btn text @click="closeDialog">{{ $t('Buttons.Cancel') }}</v-btn>
-                <v-btn
-                    color="primary"
-                    text
-                    :disabled="printerIsPrinting || !klipperReadyForGui"
-                    @click="startPrint(file.filename)">
+                <v-btn color="primary" text :disabled="printerIsPrinting || !klipperReadyForGui" @click="startPrint">
                     {{ $t('Dialogs.StartPrint.Print') }}
                 </v-btn>
             </v-card-actions>
@@ -34,6 +36,7 @@
 </template>
 
 <script lang="ts">
+import Vue from 'vue'
 import { Component, Mixins, Prop, VModel, Watch } from 'vue-property-decorator'
 import BaseMixin from '@/components/mixins/base'
 import { FileStateGcodefile } from '@/store/files/types'
@@ -41,9 +44,10 @@ import SettingsRow from '@/components/settings/SettingsRow.vue'
 import { mdiPrinter3d } from '@mdi/js'
 import { ServerSpoolmanStateSpool } from '@/store/server/spoolman/types'
 import AfcMixin from '@/components/mixins/afc'
+import StartPrintDialogAce from '@/components/dialogs/StartPrintDialogAce.vue'
 
 @Component({
-    components: { SettingsRow },
+    components: { SettingsRow, StartPrintDialogAce },
 })
 export default class StartPrintDialog extends Mixins(BaseMixin, AfcMixin) {
     mdiPrinter3d = mdiPrinter3d
@@ -56,6 +60,11 @@ export default class StartPrintDialog extends Mixins(BaseMixin, AfcMixin) {
         return this.$store.state.printer.mmu?.enabled && this.$store.state.printer.mmu?.gate !== -2
     }
 
+    // acepro-any-klipper driver loaded and ACE Pro switched on
+    get existsAce() {
+        return this.$store.state.printer.ace?.ace_pro_enabled === true
+    }
+
     get existsSpoolman() {
         return this.moonrakerComponents.includes('spoolman')
     }
@@ -65,7 +74,13 @@ export default class StartPrintDialog extends Mixins(BaseMixin, AfcMixin) {
     }
 
     get showDivider() {
-        return this.afcExists || this.existsSpoolman || this.existsTimelapse
+        return this.existsAce || this.afcExists || this.existsSpoolman || this.existsTimelapse
+    }
+
+    get fullFilename() {
+        let filename = this.file?.filename ?? ''
+        if (!filename.includes('/')) filename = `${this.currentPath}/${filename}`
+        return filename.replace(/^\/+/, '')
     }
 
     get active_spool(): ServerSpoolmanStateSpool | null {
@@ -81,16 +96,24 @@ export default class StartPrintDialog extends Mixins(BaseMixin, AfcMixin) {
         return this.$t('Dialogs.StartPrint.DoYouWantToStartFilename', { filename: this.file?.filename ?? 'unknown' })
     }
 
-    startPrint(filename = '') {
-        if (!filename.includes('/')) {
-            filename = `${this.currentPath}/${filename}`
-        }
-
-        if (filename.startsWith('/')) {
-            filename = filename.substring(1)
-        }
+    async startPrint() {
+        const filename = this.fullFilename
+        const aceStep = this.$refs.aceStep as (Vue & { prepareStart: () => string | null }) | undefined
+        const toolMap = aceStep?.prepareStart() ?? null
 
         this.closeDialog()
+
+        if (toolMap) {
+            // the spool mapping must be in place before the print starts
+            this.$store.dispatch('server/addEvent', { message: toolMap, type: 'command' })
+            try {
+                await this.$socket.emitAndWait('printer.gcode.script', { script: toolMap })
+            } catch (e) {
+                this.$toast.error(`ACE spool mapping failed, print not started: ${(e as Error).message}`)
+                return
+            }
+        }
+
         this.$socket.emit('printer.print.start', { filename }, { action: 'switchToDashboard' })
     }
 

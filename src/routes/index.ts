@@ -18,6 +18,7 @@ import {
     mdiHistory,
     mdiTimelapse,
     mdiWrench,
+    mdiTrayFull,
 } from '@mdi/js'
 
 const routes: AppRoute[] = [
@@ -94,6 +95,18 @@ const routes: AppRoute[] = [
         showInNavi: true,
         position: 60,
         fullscreen: true,
+    },
+    {
+        // shown when Klipper loads the acepro-any-klipper driver ([ace] section)
+        name: 'ace',
+        title: 'ACE Pro',
+        path: '/ace',
+        icon: mdiTrayFull,
+        component: () => import('../pages/Ace.vue'),
+        alwaysShow: false,
+        showInNavi: true,
+        klipperComponent: 'ace',
+        position: 65,
     },
     {
         name: 'history',

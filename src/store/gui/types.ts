@@ -6,8 +6,18 @@ import { ServerHistoryStateJob } from '@/store/server/history/types'
 import { GuiNotificationState } from '@/store/gui/notifications/types'
 import { FileStateFile, FileStateGcodefile } from '@/store/files/types'
 import { GuiNavigationState } from '@/store/gui/navigation/types'
+import { AceFilament, AceLayout, AceSavedMapping, AceToolMapping } from '@/types/ace'
 
 export interface GuiState {
+    ace: {
+        /** Filament library: profiles for manual slot assignment and RFID SKU lookup. */
+        filaments: AceFilament[]
+        layout: AceLayout
+        /** Spool mappings saved by name in the print start dialog. */
+        mapPresets: AceSavedMapping[]
+        /** Last spool mapping per G-code file (relative path). */
+        fileMappings: Record<string, AceToolMapping>
+    }
     general: {
         printername: string
         language: string

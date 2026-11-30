@@ -43,4 +43,12 @@ export interface PrinterRPC {
         /** Current status of all queried objects */
         status: Record<string, unknown>
     }>
+
+    /**
+     * Run a G-code script. Resolves when Klipper has executed it, rejects with the Klipper error.
+     */
+    'printer.gcode.script': (params: {
+        /** One or more G-code lines */
+        script: string
+    }) => Promise<'ok'>
 }

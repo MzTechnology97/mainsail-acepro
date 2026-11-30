@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest'
+import {
+    aceAutoMatch,
+    aceDefaultTemp,
+    aceDryerRemainSeconds,
+    aceDryerState,
+    aceDryPlan,
+    aceDryPresetFor,
+    aceFileRows,
+    aceFindBySku,
+    aceFormatDuration,
+    aceFormatMinutes,
+    aceGentlestPreset,
+    aceHexToRgbParam,
+    aceIsValidMapping,
+    aceMapString,
+    aceNewFilamentId,
+    aceNormalizeSlots,
+    aceParamValue,
+    aceRgbToHex,
+    aceRowWarnings,
+    aceSameFile,
+    aceSetSlotCommand,
+    aceSlotColor,
+    aceSlotDiffersFrom,
+    aceSlotMaterial,
+    aceToolMapCommand,
+} from '@/plugins/aceHelpers'
+import { AceFilament, AceSlot, AceSlotTarget } from '@/types/ace'
+
+const pla: AceFilament = {
+    id: 'f1',
+    brand: 'Bambu Lab',
+    name: 'PLA Matte',
+    material: 'PLA',
+    color: '#FFFFFF',
+    temp: 210,
+    preset: 'Bambu PLA Matte @SV08',
+    rfidSkus: ['A01-K1'],
+}
+
+const slot: AceSlot = {
+    index: 0,
+    tool: 0,
+    status: 'ready',
+    color: [255, 255, 255],
+    material: 'PLA',
+    temp: 210,
+    rfid: false,
+}
+
+const target = (tool: number, color: string, type: string, disabled = false): AceSlotTarget => ({
+    tool,
+    text: `T${tool}`,
+    color,
+    type,
+    disabled,
+})
+
+describe('aceHelpers', () => {
+    it('converts colors both ways', () => {
+        expect(aceRgbToHex([111, 80, 52])).toBe('#6F5034')
+        expect(aceRgbToHex(undefined)).toBe('#000000')
+        expect(aceHexToRgbParam('#6F5034')).toBe('111,80,52')
+        expect(aceHexToRgbParam('bad')).toBe('0,0,0')
+    })
+
+    it('builds ACE_SET_SLOT with quoted, space-free values', () => {
+        expect(aceSetSlotCommand(2, { material: 'PLA Matte', color: '#FF0000', temp: 205, preset: 'My "PLA"' })).toBe(
+            'ACE_SET_SLOT T=2 MATERIAL="PLA_Matte" COLOR="255,0,0" TEMP=205 FILAMENT_SETTINGS_ID="My PLA"'
+        )
+        expect(aceSetSlotCommand(0, { material: 'PETG', color: '#000000', temp: 240 })).toBe(
+            'ACE_SET_SLOT T=0 MATERIAL="PETG" COLOR="0,0,0" TEMP=240'
+        )
+    })
+
+    it('rejects values the driver refuses', () => {
+        expect(() => aceSetSlotCommand(0, { material: 'PLA', color: '#000000', temp: 0 })).toThrow()
+        expect(() => aceSetSlotCommand(0, { material: '  ', color: '#000000', temp: 210 })).toThrow()
+        expect(aceParamValue(' a  b=c ')).toBe('a_b_c')
+    })
+
+    it('fills in the four slots of a unit', () => {
+        const slots = aceNormalizeSlots(1, [{ index: 2, status: 'ready', material: 'PETG' }])
+        expect(slots.map((s) => s.tool)).toEqual([4, 5, 6, 7])
+        expect(slots[2].material).toBe('PETG')
+        expect(slots[0].status).toBe('unknown')
+        expect(aceSlotColor({ status: 'empty', color: [1, 2, 3] })).toBe('#5A5A5A')
+        expect(aceSlotMaterial({ status: 'ready', material: 'PLA', custom_name: 'Sunlu PLA' })).toBe('Sunlu PLA')
+        expect(aceSlotMaterial({ status: 'empty' })).toBe('')
+    })
+
+    it('reads the dryer state, including heater faults', () => {
+        expect(aceDryerState({ status: 'drying' })).toBe('drying')
+        expect(aceDryerState({ status: 'stop' })).toBe('idle')
+        expect(aceDryerState(undefined)).toBe('idle')
+        expect(aceDryerState({ status: 'PTC_err' })).toBe('error')
+    })
+
+    it('guesses the remaining drying time unit', () => {
+        expect(aceDryerRemainSeconds({ status: 'drying', duration: 240, remain_time: 7200 })).toBe(7200)
+        expect(aceDryerRemainSeconds({ status: 'drying', duration: 240, remain_time: 120 })).toBe(7200)
+        // the user's ACE Pro (fw CV1.3.863) reported 292 for a 5 minute test
+        expect(aceDryerRemainSeconds({ status: 'drying', duration: 5, remain_time: 292 })).toBe(292)
+        // a unit once seen reporting seconds keeps seconds in its last minutes (remain <= duration)
+        expect(aceDryerRemainSeconds({ status: 'drying', duration: 240, remain_time: 9000 }, 7)).toBe(9000)
+        expect(aceDryerRemainSeconds({ status: 'drying', duration: 240, remain_time: 120 }, 7)).toBe(120)
+        expect(aceDryerRemainSeconds({ status: 'stop', duration: 0, remain_time: 0 })).toBe(0)
+        expect(aceDryerRemainSeconds({ status: 'PTC_err', duration: 240, remain_time: 100 })).toBe(0)
+        expect(aceFormatDuration(7260)).toBe('2h 01m')
+        expect(aceFormatDuration(300)).toBe('5m')
+        expect(aceFormatMinutes(45)).toBe('45 min')
+        expect(aceFormatMinutes(360)).toBe('6 h')
+        expect(aceFormatMinutes(90)).toBe('1 h 30 min')
+    })
+
+    it('picks dry presets and default temps by material', () => {
+        expect(aceDryPresetFor('PLA Matte')?.temp).toBe(45)
+        expect(aceDryPresetFor('petg')?.minutes).toBe(360)
+        expect(aceDryPresetFor('PETG-CF')?.id).toBe('petg')
+        expect(aceDryPresetFor('PA-CF')?.id).toBe('pa')
+        expect(aceDryPresetFor('Unknown')).toBeNull()
+        expect(aceGentlestPreset(['ABS', 'PLA', undefined])?.id).toBe('pla')
+        expect(aceGentlestPreset([])).toBeNull()
+        expect(aceDefaultTemp('ABS')).toBe(250)
+        expect(aceDefaultTemp('Foo')).toBe(210)
+    })
+
+    it('resolves RFID SKUs to library profiles', () => {
+        expect(aceFindBySku([pla], ' a01-k1 ')?.id).toBe('f1')
+        expect(aceFindBySku([pla], 'A00-N1')).toBeNull()
+        expect(aceFindBySku([pla], undefined)).toBeNull()
+    })
+
+    it('detects when a slot already matches a profile', () => {
+        expect(aceSlotDiffersFrom({ ...slot, custom_name: 'Bambu PLA Matte @SV08' }, pla)).toBe(false)
+        // the ACE decodes Bambu Lab tag temperatures wrongly
+        expect(aceSlotDiffersFrom({ ...slot, temp: 975 }, pla)).toBe(true)
+    })
+
+    it('creates unique profile ids', () => {
+        expect(aceNewFilamentId([pla])).toBe('f2')
+        expect(aceNewFilamentId([pla, { ...pla, id: 'f2' }])).toBe('f3')
+    })
+
+    it('reads the filaments of a sliced file', () => {
+        const rows = aceFileRows({
+            filament_colors: ['#FF0000', '#00FF00', '#0000FF'],
+            filament_type: 'PLA;PETG;PLA',
+            filament_name: 'Red;Green;Blue',
+            filament_weights: [10.4, 0, 3],
+        })
+        expect(rows.map((r) => r.tool)).toEqual([0, 2])
+        expect(rows[1]).toEqual({ tool: 2, color: '#0000FF', type: 'PLA', name: 'Blue', weight: 3 })
+        expect(aceFileRows({ referenced_tools: [3, 1], filament_type: 'PLA' }).map((r) => r.type)).toEqual([
+            'PLA',
+            'PLA',
+        ])
+        expect(aceFileRows({}).map((r) => r.tool)).toEqual([0])
+    })
+
+    it('matches sliced filaments to ready spools', () => {
+        const slots = [
+            target(0, '#FFFFFF', 'PLA'),
+            target(1, '#FF0000', 'PLA'),
+            target(2, '#00FF00', 'PETG'),
+            target(3, '#5A5A5A', '', true),
+        ]
+        const rows = aceFileRows({ filament_colors: ['#00FF00', '#FF1010'], filament_type: 'PETG;PLA' })
+        const mapping = aceAutoMatch(rows, slots)
+        expect(mapping).toEqual({ 0: 2, 1: 1 })
+        expect(aceMapString(mapping)).toBe('0:2')
+        expect(aceIsValidMapping(rows, mapping, slots)).toBe(true)
+        expect(aceIsValidMapping(rows, { 0: 3, 1: 1 }, slots)).toBe(false)
+        expect(aceRowWarnings(rows[0], rows, { 0: 3, 1: 1 }, slots)).toEqual(['This slot is empty.'])
+        expect(aceRowWarnings(rows[0], rows, { 0: 1, 1: 1 }, slots)).toEqual([
+            'Sliced for PETG, spool is PLA.',
+            'Color differs from the sliced color.',
+            'Same spool as T1.',
+        ])
+    })
+
+    it('builds the tool map command with the file name only', () => {
+        expect(aceToolMapCommand({ 0: 2, 1: 1 }, 'sub dir/my "part";.gcode')).toBe(
+            'ACE_SET_TOOL_MAP MAP=0:2 FILE="my part.gcode"'
+        )
+        expect(aceToolMapCommand({ 0: 0 }, 'a.gcode')).toBe('ACE_SET_TOOL_MAP MAP= FILE="a.gcode"')
+        expect(aceSameFile('/sub/a.gcode', 'a.gcode')).toBe(true)
+        expect(aceSameFile('b.gcode', 'a.gcode')).toBe(false)
+        expect(aceSameFile('', 'a.gcode')).toBe(false)
+    })
+
+    it('plans one drying job per unit at the gentlest temperature', () => {
+        const slots = [target(0, '#FFFFFF', 'PLA'), target(1, '#000000', 'PETG'), target(5, '#000000', 'ABS')]
+        const rows = aceFileRows({ filament_colors: ['#FFFFFF', '#000000', '#000000'] })
+        const plan = aceDryPlan(rows, { 0: 0, 1: 1, 2: 5 }, slots)
+        expect(plan).toEqual([
+            { unit: 0, preset: expect.objectContaining({ id: 'pla' }), tools: [0, 1] },
+            { unit: 1, preset: expect.objectContaining({ id: 'abs' }), tools: [5] },
+        ])
+    })
+})

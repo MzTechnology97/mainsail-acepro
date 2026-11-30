@@ -1,0 +1,251 @@
+import Vue from 'vue'
+import Component from 'vue-class-component'
+import { Mixins } from 'vue-property-decorator'
+import BaseMixin from '@/components/mixins/base'
+import {
+    AceDryerStatus,
+    AceFilament,
+    AceInstanceState,
+    AceLayout,
+    AceManagerState,
+    AceSlot,
+    AceSlotTarget,
+    AceUnit,
+} from '@/types/ace'
+import {
+    aceFilamentLabel,
+    aceFindBySku,
+    aceNormalizeSlots,
+    aceRgbToHex,
+    aceSetSlotCommand,
+    aceSlotColor,
+    aceSlotDiffersFrom,
+    aceSlotIsEmpty,
+    aceSlotIsRfid,
+    aceSlotMaterial,
+} from '@/plugins/aceHelpers'
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+
+// Dialogs shared by the dashboard panel and the ACE page; AceDialogs renders them once.
+export const aceUi = Vue.observable({
+    slot: { show: false, unit: 0, slot: 0 },
+    library: { show: false, prefill: null as Partial<AceFilament> | null },
+    cutterWizard: false,
+    health: false,
+    confirm: { show: false, title: '', text: '', gcode: '' },
+})
+
+@Component
+export default class AceMixin extends Mixins(BaseMixin) {
+    get aceManager(): AceManagerState | null {
+        const ace = this.$store.state.printer.ace
+        return isObject(ace) ? (ace as AceManagerState) : null
+    }
+
+    get aceExists(): boolean {
+        return this.aceManager !== null
+    }
+
+    get aceEnablePinName(): string | null {
+        return this.aceOutputPinName('ace_pro')
+    }
+
+    get aceEnabled(): boolean {
+        const pin = this.aceEnablePinName ? this.$store.state.printer[`output_pin ${this.aceEnablePinName}`] : null
+        if (pin && typeof pin.value === 'number') return pin.value >= 0.5
+        return this.aceManager?.ace_pro_enabled === true
+    }
+
+    get aceUnits(): AceUnit[] {
+        const count = Math.max(1, Number(this.aceManager?.ace_instances) || 1)
+        const units: AceUnit[] = []
+        for (let index = 0; index < count; index++) {
+            const state = this.$store.state.printer[`ace_instance_${index}`]
+            units.push({ index, state: isObject(state) ? (state as AceInstanceState) : {} })
+        }
+        return units
+    }
+
+    get aceAllSlots(): { unit: AceUnit; slot: AceSlot }[] {
+        return this.aceUnits.flatMap((unit) => this.aceUnitSlots(unit).map((slot) => ({ unit, slot })))
+    }
+
+    get aceSlotTargets(): AceSlotTarget[] {
+        const many = this.aceUnits.length > 1
+        return this.aceAllSlots.map(({ unit, slot }) => {
+            const empty = aceSlotIsEmpty(slot)
+            const material = aceSlotMaterial(slot)
+            const temp = slot.temp && !empty ? ` · ${slot.temp}°C` : ''
+            return {
+                tool: slot.tool,
+                text: `T${slot.tool} · ${empty ? 'empty' : material}${temp}${many ? ` (ACE ${unit.index + 1})` : ''}`,
+                color: aceSlotColor(slot),
+                type: empty ? '' : slot.material || material,
+                disabled: empty,
+            }
+        })
+    }
+
+    get aceCurrentTool(): number {
+        const value = this.aceManager?.current_index
+        return typeof value === 'number' ? value : -1
+    }
+
+    get aceFilamentPosition(): string {
+        const value = this.$store.state.printer.save_variables?.variables?.ace_filament_pos
+        return typeof value === 'string' ? value : 'unknown'
+    }
+
+    get aceToolchangeActive(): boolean {
+        return this.aceManager?.toolchange_in_progress === true
+    }
+
+    get aceCanMove(): boolean {
+        return this.klipperReadyForGui && this.aceEnabled && !this.printerIsPrinting && !this.aceToolchangeActive
+    }
+
+    get aceToolMapText(): string {
+        return Object.entries(this.aceManager?.tool_map ?? {})
+            .map(([from, to]) => `T${from}→T${to}`)
+            .join(', ')
+    }
+
+    get aceLibrary(): AceFilament[] {
+        return this.$store.state.gui.ace?.filaments ?? []
+    }
+
+    get aceLayout(): AceLayout {
+        return this.$store.state.gui.ace?.layout ?? 'grid'
+    }
+
+    get aceMacroVars(): Record<string, unknown> {
+        const key = this.aceFindObject('gcode_macro _ace_vars')
+        const vars = key ? this.$store.state.printer[key] : null
+        return isObject(vars) ? vars : {}
+    }
+
+    /** The driver's CUT_TIP only cuts with the cutter variables set and cutter_enable on (tip-forming printers have neither). */
+    get aceHasCutter(): boolean {
+        const vars = this.aceMacroVars
+        const enabled = String(vars.cutter_enable ?? true).toLowerCase() !== 'false'
+        return enabled && Number.isFinite(Number(vars.cut_full_x ?? NaN)) && this.aceHasMacro('CUT_TIP')
+    }
+
+    get aceHasBasket(): boolean {
+        const enabled = String(this.aceMacroVars.servo_enable ?? true).toLowerCase() !== 'false'
+        return enabled && this.aceHasMacro('SERVO_TEST')
+    }
+
+    // Klipper keeps the case of config section names, so object lookups are case-insensitive.
+    aceFindObject(lowerName: string): string | null {
+        return Object.keys(this.$store.state.printer).find((k) => k.toLowerCase() === lowerName) ?? null
+    }
+
+    aceHasMacro(name: string): boolean {
+        return this.aceFindObject(`gcode_macro ${name.toLowerCase()}`) !== null
+    }
+
+    aceOutputPinName(lowerName: string): string | null {
+        const key = this.aceFindObject(`output_pin ${lowerName}`)
+        return key ? key.substring('output_pin '.length) : null
+    }
+
+    aceUnitSlots(unit: AceUnit): AceSlot[] {
+        return aceNormalizeSlots(unit.index, unit.state.slots)
+    }
+
+    aceUnitDryer(unit: AceUnit): AceDryerStatus {
+        return unit.state.dryer_status ?? unit.state.dryer ?? { status: 'stop' }
+    }
+
+    aceUnitConnected(unit: AceUnit): boolean {
+        return unit.state.connection_state === 'connected'
+    }
+
+    aceConnectionColor(unit: AceUnit): string | undefined {
+        switch (unit.state.connection_state) {
+            case 'connected':
+                return 'success'
+            case 'connecting':
+            case 'initializing':
+            case 'reconnecting':
+                return 'warning'
+            case 'disabled':
+                return undefined
+            default:
+                return 'error'
+        }
+    }
+
+    aceSlotIsEmpty(slot: AceSlot): boolean {
+        return aceSlotIsEmpty(slot)
+    }
+
+    aceSlotIsRfid(slot: AceSlot): boolean {
+        return aceSlotIsRfid(slot)
+    }
+
+    aceSlotColor(slot: AceSlot): string {
+        return aceSlotColor(slot)
+    }
+
+    aceSlotMaterial(slot: AceSlot): string {
+        return aceSlotMaterial(slot)
+    }
+
+    aceRfidProfile(slot: AceSlot): AceFilament | null {
+        return aceSlotIsRfid(slot) ? aceFindBySku(this.aceLibrary, slot.sku) : null
+    }
+
+    aceRfidNeedsApply(slot: AceSlot): boolean {
+        const profile = this.aceRfidProfile(slot)
+        return profile !== null && aceSlotDiffersFrom(slot, profile)
+    }
+
+    aceRfidUnknown(slot: AceSlot): boolean {
+        return aceSlotIsRfid(slot) && !!slot.sku && this.aceRfidProfile(slot) === null
+    }
+
+    aceProfileLabel(profile: AceFilament | null): string {
+        return profile ? aceFilamentLabel(profile) || profile.material : ''
+    }
+
+    aceApplyProfile(slot: AceSlot, profile: AceFilament | null): void {
+        if (!profile) return
+        this.aceSend(aceSetSlotCommand(slot.tool, profile), `ace_slot_${slot.tool}`)
+    }
+
+    aceAddTagToLibrary(slot: AceSlot): void {
+        const known = !!slot.material && slot.material !== 'Unknown'
+        this.aceOpenLibrary({
+            brand: slot.brand ?? '',
+            material: known ? slot.material : 'PLA',
+            name: known ? slot.material : '',
+            color: aceRgbToHex(slot.color),
+            rfidSkus: slot.sku ? [slot.sku] : [],
+        })
+    }
+
+    aceOpenSlot(unit: number, slot: number): void {
+        aceUi.slot = { show: true, unit, slot }
+    }
+
+    aceOpenLibrary(prefill: Partial<AceFilament> | null = null): void {
+        aceUi.library = { show: true, prefill }
+    }
+
+    aceConfirm(title: string, text: string, gcode: string): void {
+        aceUi.confirm = { show: true, title, text, gcode }
+    }
+
+    aceSend(gcode: string, loading = 'ace_command'): void {
+        this.$store.dispatch('server/addEvent', { message: gcode, type: 'command' })
+        this.$socket.emit('printer.gcode.script', { script: gcode }, { loading })
+    }
+
+    aceSetPin(pin: string, on: boolean): void {
+        this.aceSend(`SET_PIN PIN=${pin} VALUE=${on ? 1 : 0}`, `ace_pin_${pin}`)
+    }
+}
