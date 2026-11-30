@@ -139,6 +139,12 @@
                             </template>
                         </v-select>
                         <div
+                            v-if="qualities[row.tool].kind === 'exact' || qualities[row.tool].kind === 'material'"
+                            class="text-caption mt-1"
+                            :class="qualities[row.tool].kind === 'exact' ? 'success--text' : 'text--secondary'">
+                            {{ qualities[row.tool].text }}
+                        </div>
+                        <div
                             v-for="warning in warnings[row.tool]"
                             :key="warning"
                             class="text-caption warning--text mt-1">
@@ -202,9 +208,8 @@ import {
     aceFileRows,
     aceFormatMinutes,
     aceIsValidMapping,
-    aceMapString,
+    aceRowQuality,
     aceRowWarnings,
-    aceSameFile,
     aceToolMapCommand,
 } from '@/plugins/aceHelpers'
 
@@ -257,6 +262,12 @@ export default class StartPrintDialogAce extends Mixins(AceMixin) {
     get warnings(): Record<number, string[]> {
         return Object.fromEntries(
             this.rows.map((row) => [row.tool, aceRowWarnings(row, this.rows, this.mapping, this.aceSlotTargets)])
+        )
+    }
+
+    get qualities(): Record<number, ReturnType<typeof aceRowQuality>> {
+        return Object.fromEntries(
+            this.rows.map((row) => [row.tool, aceRowQuality(row, this.mapping, this.aceSlotTargets)])
         )
     }
 
@@ -378,16 +389,13 @@ export default class StartPrintDialogAce extends Mixins(AceMixin) {
     }
 
     /**
-     * The command to run before the print starts, or null when nothing has to change: an identity mapping
-     * is only sent to clear a map the driver still keeps for this file. Remembers the choice for the file.
+     * The command to run before the print starts. Always sent, "as sliced" too, so a map embedded in the
+     * file cannot override the choice. Remembers the choice for the file.
      */
     prepareStart(): string | null {
         if (!this.ready) return null
 
         const mapping = this.readyCount > 0 ? this.mapping : this.identity()
-        const stale = aceSameFile(this.aceManager?.tool_map_file, this.filename)
-        if (!aceMapString(mapping) && !stale) return null
-
         const fileMappings = { ...this.fileMappings, [this.filename]: { ...mapping } }
         const keys = Object.keys(fileMappings)
         keys.slice(0, Math.max(0, keys.length - MAX_FILE_MAPPINGS)).forEach((key) => delete fileMappings[key])

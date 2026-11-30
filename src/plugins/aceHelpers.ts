@@ -187,13 +187,6 @@ export function aceFormatMinutes(minutes: number): string {
     return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
-export function aceNormalizeMaterial(value: string | undefined): string {
-    return (value ?? '')
-        .toUpperCase()
-        .replace(/[\s_]+/g, '')
-        .replace(/^PA(?=$|[-+])/, 'NYLON')
-}
-
 /** Exact material first, then the longest known material the name starts with ("PLA Matte" -> PLA). */
 export function aceDryPresetFor(material: string | undefined): AceDryPreset | null {
     const key = (material ?? '').toUpperCase().replace(/[\s_]+/g, '')
@@ -252,26 +245,6 @@ export function aceNewFilamentId(library: AceFilament[]): string {
     return `f${n}`
 }
 
-function hexToRgb(hex: string): [number, number, number] | null {
-    const match = /^#?([0-9a-f]{6})/i.exec((hex ?? '').trim())
-    if (!match) return null
-    const value = parseInt(match[1], 16)
-    return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
-}
-
-/** Rough perceptual RGB distance (0 = same, ~765 = opposite). */
-export function aceColorDistance(a: string, b: string): number {
-    const ca = hexToRgb(a)
-    const cb = hexToRgb(b)
-    if (!ca || !cb) return 400
-
-    const rMean = (ca[0] + cb[0]) / 2
-    const dr = ca[0] - cb[0]
-    const dg = ca[1] - cb[1]
-    const db = ca[2] - cb[2]
-    return Math.sqrt((2 + rMean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rMean) / 256) * db * db)
-}
-
 /** Moonraker reports filament_type / filament_name as "PLA;PETG" strings, some slicers as arrays. */
 function metaList(value: unknown): string[] {
     if (Array.isArray(value)) return value.map((v) => String(v ?? ''))
@@ -312,30 +285,175 @@ export function aceFileRows(meta: AceFileMeta): AceSourceRow[] {
     }))
 }
 
-/**
- * Lower is better. Colour decides first (distance in steps of 12, so near-identical colours tie); the
- * filament type only breaks that tie. The raw distance is a last tiebreaker.
- */
-function matchScore(row: AceSourceRow, slot: AceSlotTarget): number {
-    const typeMatch = !row.type || aceNormalizeMaterial(row.type) === aceNormalizeMaterial(slot.type)
-    const distance = row.color ? aceColorDistance(row.color, slot.color) : 0
-    return Math.floor(distance / 12) * 10 + (typeMatch ? 0 : 5) + distance / 1000
+// Print-start matching, ported from kalico-k2pro box_auto_mapping.py (K2-OpenHost).
+
+function materialKey(value: string | undefined): string {
+    const key = (value ?? '')
+        .trim()
+        .toUpperCase()
+        .replace(/[\s_-]+/g, '')
+    // the panel shows "Unknown" for a slot without material: as good as empty
+    return key === 'UNKNOWN' ? '' : key
 }
 
-/** Best ready spool for every filament, each spool used once while possible. */
+function materialFamily(value: string | undefined): string {
+    return /^[A-Z]+/.exec((value ?? '').trim().toUpperCase())?.[0] ?? ''
+}
+
+// Reinforcing fillers change how a filament prints, so PETG and PETG-CF are not interchangeable.
+const FILLERS = ['CF', 'GF', 'KF', 'AF']
+
+function materialFillers(value: string | undefined): string {
+    const tokens = (value ?? '')
+        .trim()
+        .toUpperCase()
+        .split(/[^A-Z0-9]+/)
+    return [...new Set(tokens.slice(1).filter((t) => FILLERS.includes(t)))].sort().join(',')
+}
+
+/** 0 same material, 0.05 close (unknown side, or same family and fillers), null no match. */
+export function aceMaterialCost(a: string | undefined, b: string | undefined): number | null {
+    const x = materialKey(a)
+    const y = materialKey(b)
+    if (!x || !y) return 0.05
+    if (x === y) return 0
+    const family = materialFamily(a)
+    if (!family || family !== materialFamily(b)) return null
+    // never a base material on its filled variant (or the reverse)
+    if (materialFillers(a) !== materialFillers(b)) return null
+    return 0.05
+}
+
+/** Same family with different fillers, e.g. PETG and PETG-CF. */
+export function aceIsMaterialVariant(a: string | undefined, b: string | undefined): boolean {
+    const family = materialFamily(a)
+    return !!family && family === materialFamily(b) && materialFillers(a) !== materialFillers(b)
+}
+
+function oklab(color: string | undefined): [number, number, number] | null {
+    const m = /^#?([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec((color ?? '').trim())
+    if (!m) return null
+    const v = parseInt(m[1], 16)
+    const [r, g, b] = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => {
+        const x = c / 255
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+    })
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    const m2 = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    return [
+        0.2104542553 * l + 0.793617785 * m2 - 0.0040720468 * s,
+        1.9779984951 * l - 2.428592205 * m2 + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m2 - 0.808675766 * s,
+    ]
+}
+
+/** OKLab distance (lightness halved); null when both are coloured with hues >10° apart, or too far apart. */
+export function aceColorCost(first: string | undefined, second: string | undefined): number | null {
+    const a = oklab(first)
+    const b = oklab(second)
+    if (!a || !b) return null
+    if (Math.hypot(a[1], a[2]) >= 0.05 && Math.hypot(b[1], b[2]) >= 0.05) {
+        const hue = (Math.abs(Math.atan2(a[2], a[1]) - Math.atan2(b[2], b[1])) * 180) / Math.PI
+        if (Math.min(hue, 360 - hue) > 10) return null
+    }
+    const distance = Math.sqrt(((a[0] - b[0]) / 2) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)
+    return distance <= 0.12 ? distance : null
+}
+
+function sameName(a: string | undefined, b: string | undefined): boolean {
+    const x = materialKey(a)
+    return !!x && x === materialKey(b)
+}
+
+function compareTuples(a: number[], b: number[]): number {
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]
+    return 0
+}
+
+/**
+ * Best ready spool for every sliced filament (K2 suggest_mapping). Material and colour must both match,
+ * or the material plus the exact slicer preset name; a filament without such a spool stays unmapped.
+ * Equal spools follow the user's runout order. Each spool is used once while possible, then shared.
+ */
 export function aceAutoMatch(rows: AceSourceRow[], slots: AceSlotTarget[]): AceToolMapping {
     const ready = slots.filter((s) => !s.disabled)
-    const used = new Set<number>()
-    const mapping: AceToolMapping = {}
-    const cost = (row: AceSourceRow, slot: AceSlotTarget) =>
-        matchScore(row, slot) + (used.has(slot.tool) ? 1000 : 0) + (slot.tool === row.tool ? -1 : 0)
-
+    // [bucket, score, no rank, rank, slot != tool, slot, tool]
+    const candidates: number[][] = []
     for (const row of rows) {
-        const best = [...ready].sort((a, b) => cost(row, a) - cost(row, b))[0]?.tool ?? row.tool
-        mapping[row.tool] = best
-        used.add(best)
+        for (const slot of ready) {
+            const material = aceMaterialCost(row.type, slot.type)
+            if (material === null) continue
+            const color = aceColorCost(row.color, slot.color)
+            const nameExact = sameName(row.name, slot.name)
+            const generic = materialKey(slot.brand) === 'GENERIC' || materialKey(slot.name).startsWith('GENERIC')
+            let bucket: number
+            let score: number
+            if (color !== null) {
+                bucket = 0
+                score = material + color + (nameExact ? -0.04 : generic ? 0.01 : 0.03)
+            } else if (nameExact) {
+                bucket = 1
+                score = 0.2 + material
+            } else continue
+            const rank = slot.runoutRank ?? null
+            candidates.push([
+                bucket,
+                score,
+                rank === null ? 1 : 0,
+                rank ?? 0,
+                slot.tool !== row.tool ? 1 : 0,
+                slot.tool,
+                row.tool,
+            ])
+        }
+    }
+    candidates.sort(compareTuples)
+
+    const mapping: AceToolMapping = {}
+    const used = new Set<number>()
+    for (const shared of [false, true]) {
+        for (const c of candidates) {
+            const [slot, tool] = c.slice(-2)
+            if (tool in mapping || (!shared && used.has(slot))) continue
+            mapping[tool] = slot
+            used.add(slot)
+        }
+    }
+
+    // A single-filament file without a match prints on the loaded spool, unless that is another material.
+    const loaded = ready.filter((s) => s.loaded)
+    if (
+        rows.length === 1 &&
+        !(rows[0].tool in mapping) &&
+        loaded.length === 1 &&
+        aceMaterialCost(rows[0].type, loaded[0].type) !== null
+    ) {
+        mapping[rows[0].tool] = loaded[0].tool
     }
     return mapping
+}
+
+export type AceRowQualityKind = 'exact' | 'material' | 'other' | 'none'
+
+/** How well the chosen spool matches the sliced filament (K2 StartPrintDialogCfs quality()). */
+export function aceRowQuality(
+    row: AceSourceRow,
+    mapping: AceToolMapping,
+    slots: AceSlotTarget[]
+): { kind: AceRowQualityKind; text: string } {
+    const slot = slots.find((s) => s.tool === mapping[row.tool])
+    if (!slot || slot.disabled) return { kind: 'none', text: 'Not mapped' }
+    if (aceMaterialCost(row.type, slot.type) === null) {
+        if (aceIsMaterialVariant(row.type, slot.type)) {
+            return { kind: 'other', text: `Material variant: ${row.type} on ${slot.type}` }
+        }
+        return { kind: 'other', text: `Different material (${slot.type || 'not set'})` }
+    }
+    if (row.color && aceColorCost(row.color, slot.color) !== null) {
+        return { kind: 'exact', text: 'Same material and colour' }
+    }
+    return { kind: 'material', text: 'Same material' }
 }
 
 export function aceRowWarnings(
@@ -345,14 +463,14 @@ export function aceRowWarnings(
     slots: AceSlotTarget[]
 ): string[] {
     const target = mapping[row.tool]
+    if (target === undefined) return [`Not mapped: prints on T${row.tool} as sliced.`]
     const slot = slots.find((s) => s.tool === target)
     if (!slot || slot.disabled) return ['This slot is empty.']
 
     const warnings: string[] = []
-    if (row.type && aceNormalizeMaterial(row.type) !== aceNormalizeMaterial(slot.type)) {
-        warnings.push(`Sliced for ${row.type}, spool is ${slot.type || 'unknown'}.`)
-    }
-    if (row.color && aceColorDistance(row.color, slot.color) > 250) {
+    const quality = aceRowQuality(row, mapping, slots)
+    if (quality.kind === 'other') warnings.push(`${quality.text}.`)
+    if (row.color && aceColorCost(row.color, slot.color) === null) {
         warnings.push('Color differs from the sliced color.')
     }
     const shared = rows.filter((other) => other.tool !== row.tool && mapping[other.tool] === target)
@@ -368,18 +486,12 @@ export function aceMapString(mapping: AceToolMapping): string {
         .join(',')
 }
 
-/** Same file test as the driver's tool_map._same_file (paths may differ in their directories). */
-export function aceSameFile(a: string | undefined, b: string | undefined): boolean {
-    const x = (a ?? '').replace(/^\/+|\/+$/g, '')
-    const y = (b ?? '').replace(/^\/+|\/+$/g, '')
-    if (!x || !y) return false
-    return x === y || x.endsWith('/' + y) || y.endsWith('/' + x)
-}
-
-/** The driver (1.1.2+) matches FILE= by file name, so only the name is sent. */
+/**
+ * Sent for every print, identity included, so a map the slicer embedded (KEEP_EXISTING=1) cannot
+ * override the choice made here. FILE= is the path relative to the gcodes root.
+ */
 export function aceToolMapCommand(mapping: AceToolMapping, filename: string): string {
-    const name = filename.split('/').pop() ?? filename
-    return `ACE_SET_TOOL_MAP MAP=${aceMapString(mapping)} FILE=${aceQuotedValue(name)}`
+    return `ACE_SET_TOOL_MAP MAP=${aceMapString(mapping)} FILE=${aceQuotedValue(filename.replace(/^\/+/, ''))}`
 }
 
 export function aceIsValidMapping(rows: AceSourceRow[], mapping: AceToolMapping, slots: AceSlotTarget[]): boolean {

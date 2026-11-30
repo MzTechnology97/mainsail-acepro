@@ -8,6 +8,7 @@ import {
     AceInstanceState,
     AceLayout,
     AceManagerState,
+    AceRunoutGroup,
     AceSlot,
     AceSlotTarget,
     AceUnit,
@@ -84,8 +85,27 @@ export default class AceMixin extends Mixins(BaseMixin) {
                 color: aceSlotColor(slot),
                 type: empty ? '' : slot.material || material,
                 disabled: empty,
+                name: slot.custom_name,
+                brand: slot.brand,
+                runoutRank: this.aceRunoutRanks[slot.tool] ?? null,
+                loaded: slot.tool === this.aceCurrentTool,
             }
         })
+    }
+
+    get aceRunoutGroups(): AceRunoutGroup[] {
+        const groups = this.aceManager?.runout_groups
+        return Array.isArray(groups) ? groups : []
+    }
+
+    /** Position of a tool in its group, only where the user set the order (K2 runout_rank). */
+    get aceRunoutRanks(): Record<number, number> {
+        const ranks: Record<number, number> = {}
+        for (const group of this.aceRunoutGroups) {
+            if (group.strategy !== 'manual_order') continue
+            group.slots.forEach((tool, index) => (ranks[tool] = index))
+        }
+        return ranks
     }
 
     get aceCurrentTool(): number {

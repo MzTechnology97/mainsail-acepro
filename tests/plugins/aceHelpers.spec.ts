@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     aceAutoMatch,
+    aceColorCost,
     aceDefaultTemp,
     aceDryerRemainSeconds,
     aceDryerState,
@@ -14,12 +15,13 @@ import {
     aceHexToRgbParam,
     aceIsValidMapping,
     aceMapString,
+    aceMaterialCost,
     aceNewFilamentId,
     aceNormalizeSlots,
     aceParamValue,
     aceRgbToHex,
+    aceRowQuality,
     aceRowWarnings,
-    aceSameFile,
     aceSetSlotCommand,
     aceSlotColor,
     aceSlotDiffersFrom,
@@ -49,13 +51,22 @@ const slot: AceSlot = {
     rfid: false,
 }
 
-const target = (tool: number, color: string, type: string, disabled = false): AceSlotTarget => ({
+const target = (
+    tool: number,
+    color: string,
+    type: string,
+    disabled = false,
+    extra: Partial<AceSlotTarget> = {}
+): AceSlotTarget => ({
     tool,
     text: `T${tool}`,
     color,
     type,
     disabled,
+    ...extra,
 })
+
+const row = (tool: number, color: string, type: string, name = '') => ({ tool, color, type, name, weight: 0 })
 
 describe('aceHelpers', () => {
     it('converts colors both ways', () => {
@@ -174,20 +185,77 @@ describe('aceHelpers', () => {
         expect(aceIsValidMapping(rows, { 0: 3, 1: 1 }, slots)).toBe(false)
         expect(aceRowWarnings(rows[0], rows, { 0: 3, 1: 1 }, slots)).toEqual(['This slot is empty.'])
         expect(aceRowWarnings(rows[0], rows, { 0: 1, 1: 1 }, slots)).toEqual([
-            'Sliced for PETG, spool is PLA.',
+            'Different material (PLA).',
             'Color differs from the sliced color.',
             'Same spool as T1.',
         ])
+        expect(aceRowWarnings(rows[0], rows, { 1: 1 }, slots)).toEqual(['Not mapped: prints on T0 as sliced.'])
+        expect(aceRowQuality(rows[0], mapping, slots)).toEqual({ kind: 'exact', text: 'Same material and colour' })
+        expect(aceRowQuality(rows[0], {}, slots).kind).toBe('none')
     })
 
-    it('builds the tool map command with the file name only', () => {
+    it('never maps a base material on its filled variant', () => {
+        expect(aceMaterialCost('PETG', 'PETG-CF')).toBeNull()
+        expect(aceMaterialCost('PETG-CF', 'petg_cf')).toBe(0)
+        expect(aceMaterialCost('PLA', 'PLA+')).toBe(0.05)
+        expect(aceMaterialCost('PLA', 'PETG')).toBeNull()
+        expect(aceMaterialCost('', 'PETG')).toBe(0.05)
+        const rows = [row(0, '#FFFFFF', 'PETG')]
+        const slots = [target(0, '#FFFFFF', 'PETG-CF')]
+        expect(aceAutoMatch(rows, slots)).toEqual({})
+        expect(aceRowQuality(rows[0], { 0: 0 }, slots)).toEqual({
+            kind: 'other',
+            text: 'Material variant: PETG on PETG-CF',
+        })
+    })
+
+    it('rejects colours with a different hue', () => {
+        expect(aceColorCost('#FF0000', '#FF8000')).toBeNull()
+        expect(aceColorCost('#FF0000', '#F01010')).not.toBeNull()
+        // greys have no hue: only the distance counts
+        expect(aceColorCost('#FFFFFF', '#F2F2F2')).not.toBeNull()
+        expect(aceColorCost('#FFFFFF', '#000000')).toBeNull()
+        expect(aceAutoMatch([row(0, '#FF0000', 'PLA')], [target(0, '#FF8000', 'PLA')])).toEqual({})
+    })
+
+    it('uses identical spools in the manual runout order', () => {
+        const rows = [row(0, '#FFFFFF', 'PLA')]
+        const plain = [target(0, '#FFFFFF', 'PLA'), target(1, '#FFFFFF', 'PLA'), target(2, '#FFFFFF', 'PLA')]
+        expect(aceAutoMatch(rows, plain)).toEqual({ 0: 0 })
+        const ranked = plain.map((s) => ({ ...s, runoutRank: [1, 2, 0][s.tool] }))
+        expect(aceAutoMatch(rows, ranked)).toEqual({ 0: 2 })
+        // an exact preset name still beats the order
+        const named = ranked.map((s) => (s.tool === 1 ? { ...s, name: 'Sunlu PLA' } : s))
+        expect(aceAutoMatch([row(0, '#FFFFFF', 'PLA', 'Sunlu PLA')], named)).toEqual({ 0: 1 })
+    })
+
+    it('gives every filament its own spool first, then shares', () => {
+        const rows = [row(0, '#FF0000', 'PLA'), row(1, '#FF0000', 'PLA')]
+        expect(aceAutoMatch(rows, [target(2, '#FF0000', 'PLA'), target(3, '#FF0000', 'PLA')])).toEqual({
+            0: 2,
+            1: 3,
+        })
+        expect(aceAutoMatch(rows, [target(2, '#FF0000', 'PLA'), target(3, '#0000FF', 'PLA')])).toEqual({
+            0: 2,
+            1: 2,
+        })
+    })
+
+    it('falls back to the loaded spool for a single filament', () => {
+        const rows = [row(0, '#0000FF', 'PLA')]
+        const slots = [target(0, '#FF0000', 'PLA', false, { loaded: true }), target(1, '#00FF00', 'PLA')]
+        expect(aceAutoMatch(rows, slots)).toEqual({ 0: 0 })
+        // not another material, and not with two filaments
+        expect(aceAutoMatch([row(0, '#0000FF', 'PETG')], slots)).toEqual({})
+        expect(aceAutoMatch([...rows, row(1, '#0000FF', 'PLA')], slots)).toEqual({})
+    })
+
+    it('builds the tool map command with the path relative to the gcodes root', () => {
         expect(aceToolMapCommand({ 0: 2, 1: 1 }, 'sub dir/my "part";.gcode')).toBe(
-            'ACE_SET_TOOL_MAP MAP=0:2 FILE="my part.gcode"'
+            'ACE_SET_TOOL_MAP MAP=0:2 FILE="sub dir/my part.gcode"'
         )
-        expect(aceToolMapCommand({ 0: 0 }, 'a.gcode')).toBe('ACE_SET_TOOL_MAP MAP= FILE="a.gcode"')
-        expect(aceSameFile('/sub/a.gcode', 'a.gcode')).toBe(true)
-        expect(aceSameFile('b.gcode', 'a.gcode')).toBe(false)
-        expect(aceSameFile('', 'a.gcode')).toBe(false)
+        // "as sliced" is sent too, so a map embedded in the file cannot override it
+        expect(aceToolMapCommand({ 0: 0, 1: 1 }, '/sub/a.gcode')).toBe('ACE_SET_TOOL_MAP MAP= FILE="sub/a.gcode"')
     })
 
     it('plans one drying job per unit at the gentlest temperature', () => {

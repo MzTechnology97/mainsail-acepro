@@ -36,6 +36,7 @@
                 </template>
                 <ace-table v-else />
             </div>
+            <ace-runout-groups class="mt-3" />
         </v-card-text>
 
         <ace-dialogs />
@@ -50,6 +51,7 @@ import Panel from '@/components/ui/Panel.vue'
 import AceDialogs from '@/components/ace/AceDialogs.vue'
 import AceProgress from '@/components/ace/AceProgress.vue'
 import AceRackUnit from '@/components/ace/AceRackUnit.vue'
+import AceRunoutGroups from '@/components/ace/AceRunoutGroups.vue'
 import AceSettingsMenu from '@/components/ace/AceSettingsMenu.vue'
 import AceStatusRow from '@/components/ace/AceStatusRow.vue'
 import AceStrip from '@/components/ace/AceStrip.vue'
@@ -62,6 +64,7 @@ import AceUnitGrid from '@/components/ace/AceUnitGrid.vue'
         AceDialogs,
         AceProgress,
         AceRackUnit,
+        AceRunoutGroups,
         AceSettingsMenu,
         AceStatusRow,
         AceStrip,

@@ -38,38 +38,54 @@ One dialog for everything about a slot:
   profile_ (the ACE decodes the temperature of Bambu Lab tags wrongly, e.g. 975 °C); an unknown
   SKU offers _Add to library_ with a profile prefilled from the tag. The same one-click buttons
   appear on the slot cards and in the table.
-- **Endless spool chain**: which spools take over, in order, when this one runs out
-  (`ACE_SET_ENDLESS_CHAIN TOOL= NEXT=`).
 - **Moves**: load / unload, retract to the ACE (`ACE_FULL_UNLOAD TOOL=`), feed assist on/off,
   feed and retract by length and speed, stop motor. Moves are locked while printing.
 
 ## Filament library
 
-Profiles (brand, name, material, temperature, color, slicer preset, RFID SKUs) are stored in
+Profiles (brand, name, material, temperature, color, slicer preset, RFID SKUs, and optionally
+nozzle range, pressure advance, max flow and spool length) are stored in
 the Moonraker database, namespace `mainsail`, key `ace.filaments`, so they survive browser
 changes and Mainsail updates. Other keys used: `ace.layout`, `ace.mapPresets` (named spool
-mappings), `ace.fileMappings` (last mapping per G-code file).
+mappings), `ace.fileMappings` (last mapping per G-code file). The list can be searched by brand,
+name or material.
+
+## Runout groups (endless spool)
+
+With endless spool on and a driver that publishes `runout_order`, the ACE page and the dashboard
+panel show the active runout sequence and one block per group of two or more ready spools with the
+same material and colour (as on K2-OpenHost). _Order_ opens an editor: move the spools up or down,
+then _Save_ (`ACE_SET_RUNOUT_ORDER ORDER=2,1,0`: the group first, the other groups keep their place)
+or _Automatic_ (the group leaves the order; an empty order sends `ORDER=AUTO`, slot order). Saving
+an order drops the old per-spool chains in the driver.
 
 ## ACE page (sidebar "ACE Pro")
 
 Spool rack of every unit, tool change progress, health table (connection, firmware, port,
-protocol, RFID sync, chamber, reconnect per unit), counters (tool changes, cuts, purged
-filament, reset with `ACE_RESET_STATS`), endless spool chains. A "Cutter and basket" card
+protocol, RFID sync, chamber, feed assist and dryer per unit, reconnect), counters grouped as
+filament moves (loads, unloads, tool changes, runout swaps), tip and purge (tip formings, cuts,
+purged m / g) and recoveries (refeeds, feed-assist restores, USB disconnects, tangle pauses); only
+the counters the driver publishes are shown, each resets alone (`ACE_RESET_STATS WHAT=<name>`) or
+all together (`ACE_RESET_STATS`). Runout groups (see above). A "Cutter and basket" card
 appears only when the printer has them.
 
 ## Print start
 
 When ACE Pro is on, Mainsail's start print dialog gets an **ACE spools** step: each filament
-of the sliced file is matched to an ACE spool (best color/material match preselected, or the
-last choice for that file). List or map view, drag a row onto another to swap spools, saved
+of the sliced file is matched to an ACE spool (or the last choice for that file). The matcher is
+the K2-OpenHost one: the material must match (PETG never goes on PETG-CF) and the colour must be
+close in OKLab with the same hue, or the slicer preset name must equal the slot preset; identical
+spools are taken in the runout order; each spool is used once while possible, then shared. A
+single-filament file with no match uses the loaded spool if it is the same material. Filaments
+without a match stay "not mapped" and print as sliced. List or map view, drag a row onto another to swap spools, saved
 mappings, auto-match, "as sliced", warnings for empty slots / different material or color /
 shared spools, purge estimate, and "dry these spools first" (one `ACE_START_DRYING` per unit
 at the gentlest temperature; the print does not start).
 
-On _Print_, Mainsail sends `ACE_SET_TOOL_MAP MAP=0:2,1:3 FILE="<file name>"` and waits for it
-before `printer.print.start`. Nothing is sent when the mapping is "as sliced" and the driver
-holds no map for the file, so single-tool prints are never blocked. If the driver rejects the
-mapping, the print is not started and the error is shown.
+On _Print_, Mainsail sends `ACE_SET_TOOL_MAP MAP=0:2,1:3 FILE="<path relative to gcodes>"` and
+waits for it before `printer.print.start`. The map is sent for "as sliced" too (`MAP=`), so a map
+embedded in the file by the slicer plugin (`KEEP_EXISTING=1`) cannot override the choice. If the
+driver rejects the mapping, the print is not started and the error is shown.
 
 ## Cutter, basket and tip forming
 

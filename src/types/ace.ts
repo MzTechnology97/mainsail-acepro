@@ -38,14 +38,42 @@ export interface AceInstanceState {
     dryer?: AceDryerStatus // key used before the first device reply
     rfid_sync_enabled?: boolean
     feed_assist_slot?: number
+    feed_assist_count?: number // device counter, grows while the unit assists
     max_dryer_temperature?: number
     slots?: Partial<AceSlot>[]
 }
 
+/** Usage counters; older drivers publish only tool_changes, purge_mm and cuts. */
 export interface AceStats {
+    loads?: number
     tool_changes?: number
-    purge_mm?: number
+    runout_swaps?: number
+    unloads?: number
+    tip_forms?: number
     cuts?: number
+    purge_mm?: number
+    refeeds?: number
+    feed_assist_restores?: number
+    disconnects?: number
+    tangle_pauses?: number
+}
+
+export type AceRunoutStrategy = 'manual_order' | 'slot_order' | 'chain'
+
+/** Two or more ready spools with the same material and colour. */
+export interface AceRunoutGroup {
+    material: string // upper case
+    color: string // #RRGGBB
+    slots: number[] // global tools, in the order they will be used
+    strategy: AceRunoutStrategy
+}
+
+/** What follows the loaded tool on a runout. */
+export interface AceRunout {
+    loaded_slot: number
+    chain: number[]
+    sequence: number[] // [loaded_slot, ...chain]
+    strategy: AceRunoutStrategy
 }
 
 export interface AceManagerState {
@@ -61,6 +89,9 @@ export interface AceManagerState {
     tool_map_file?: string
     tool_map_active?: boolean
     endless_chain?: Record<string, number[]>
+    runout_order?: number[] // global tools, [] = automatic (slot order)
+    runout_groups?: AceRunoutGroup[]
+    runout?: AceRunout | null
     toolchange_in_progress?: boolean
     toolchange_phase?: string
     toolchange_steps?: string[]
@@ -82,6 +113,12 @@ export interface AceFilament {
     temp: number // nozzle °C sent to ACE_SET_SLOT
     preset: string // slicer filament preset name (FILAMENT_SETTINGS_ID), optional
     rfidSkus: string[] // RFID SKUs (e.g. Bambu Lab "A01-K1") that resolve to this profile
+    minTemp?: number // nozzle °C range of the spool
+    maxTemp?: number
+    pressureAdvance?: number
+    maxFlow?: number // mm³/s
+    nominalLengthM?: number // filament on a new spool, metres
+    source?: 'import' | 'user'
 }
 
 export interface AceDryPreset {
@@ -118,4 +155,9 @@ export interface AceSlotTarget {
     color: string
     type: string // material reported by the unit (PLA, PETG...), not the preset name
     disabled: boolean
+    name?: string // slicer preset on the slot (FILAMENT_SETTINGS_ID)
+    brand?: string
+    /** Position in its runout group when the user set the order. */
+    runoutRank?: number | null
+    loaded?: boolean
 }
