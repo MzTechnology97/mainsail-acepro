@@ -33,8 +33,7 @@
             :class="{
                 'ace-runout-group--active': group.key === activeGroupKey,
                 'ace-runout-group--editing': group.key === editing,
-            }"
-            :style="{ '--ace-group-color': group.color }">
+            }">
             <div class="ace-runout-group-head">
                 <span class="ace-runout-dot" :style="{ backgroundColor: group.color }" />
                 <span class="ace-runout-group-name">{{ group.material }}</span>
