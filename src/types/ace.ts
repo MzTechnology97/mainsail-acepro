@@ -70,6 +70,18 @@ export interface AceAssistEvent {
     event: string
     slot: number | null
     count: number
+    hall?: { decision: string | number; gpio_mask: number } // hall_decision_changed only
+}
+
+/** OpenACE halltrace1: last sample of the buffer sensors while feed assist is armed. */
+export interface AceHallTrace {
+    slot: number
+    tick: number
+    filtered_mask: number // bits 0-3 slot Hall1, bit 4 shared Hall2
+    gpio_mask: number // electrical level, same bits
+    decision: number // 0 not evaluated, 1 no demand, 2 demand
+    samples: number
+    changes: number
 }
 
 /** The driver's latest read of the firmware diagnostics. */
@@ -93,7 +105,15 @@ export interface AceDiagnostics {
     } | null
     input_presence?: (number | null)[] | null
     last_input_loss?: AceInputLoss | null
-    snapshot?: { uptime_ms: number; op: number; motor_error: number }
+    snapshot?: {
+        uptime_ms: number
+        op: number
+        motor_error: number
+        hall1?: number[]
+        hall2?: number
+        hall_trace?: AceHallTrace | null
+        assist_stop_complete?: boolean
+    }
     runtime_config?: {
         available: boolean
         preload_mm: number
