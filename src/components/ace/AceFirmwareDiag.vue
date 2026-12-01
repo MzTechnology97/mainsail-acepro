@@ -43,6 +43,16 @@
                             </v-chip>
                         </td>
                     </tr>
+                    <tr v-if="hall1(unit).length">
+                        <td>Buffer sensors (Hall)</td>
+                        <td>
+                            <v-chip v-for="(v, i) in hall1(unit)" :key="i" x-small label class="mr-1">
+                                {{ i + 1 }}: {{ v }}
+                            </v-chip>
+                            <v-chip x-small label>shared: {{ diag(unit).snapshot.hall2 }}</v-chip>
+                            <div v-if="hallTrace(unit)" class="text-caption">{{ hallTraceText(unit) }}</div>
+                        </td>
+                    </tr>
                     <tr v-if="hasInputLoss(unit)">
                         <td>Last input loss</td>
                         <td>{{ inputLoss(unit) }}</td>
@@ -115,7 +125,12 @@
                         <tr v-for="ev in events(unit)" :key="ev.seq">
                             <td class="text--secondary">{{ ev.seq }}</td>
                             <td class="text-no-wrap">{{ duration(ev.tick) }}</td>
-                            <td>{{ humanize(ev.event) }}</td>
+                            <td>
+                                {{ humanize(ev.event) }}
+                                <span v-if="ev.hall" class="text--secondary">
+                                    ({{ ev.hall.decision }}, GPIO {{ ev.hall.gpio_mask }})
+                                </span>
+                            </td>
                             <td>{{ ev.slot === null ? '–' : ev.slot + 1 }}</td>
                         </tr>
                     </tbody>
@@ -140,7 +155,7 @@
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import AceMixin from '@/components/mixins/ace'
-import { AceAssistEvent, AceDiagnostics, AceInputLoss, AceUnit } from '@/types/ace'
+import { AceAssistEvent, AceDiagnostics, AceHallTrace, AceInputLoss, AceUnit } from '@/types/ace'
 
 const PHASE_COLORS: Record<string, string> = {
     commanded_push: 'success',
@@ -242,6 +257,22 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
         if (wd.latched) return `stopped feed assist on slot ${(wd.tracked_slot ?? -1) + 1}: Klipper silent ${timeout}`
         if (wd.tracked_slot !== null) return `watching slot ${wd.tracked_slot + 1} (timeout ${timeout})`
         return `idle (timeout ${timeout})`
+    }
+
+    /** Filtered Hall1 per slot as the firmware reads it (1 = byte set, active-low input). */
+    hall1(unit: AceUnit): number[] {
+        return this.diag(unit).snapshot?.hall1 ?? []
+    }
+
+    hallTrace(unit: AceUnit): AceHallTrace | null {
+        return this.diag(unit).snapshot?.hall_trace ?? null
+    }
+
+    hallTraceText(unit: AceUnit): string {
+        const t = this.hallTrace(unit)
+        if (!t) return ''
+        const decision = ['not evaluated', 'no demand', 'demand'][t.decision] ?? t.decision
+        return `assist on slot ${t.slot + 1}: last decision ${decision}, ${t.changes} changes in ${t.samples} samples (GPIO mask ${t.gpio_mask})`
     }
 
     events(unit: AceUnit): AceAssistEvent[] {
