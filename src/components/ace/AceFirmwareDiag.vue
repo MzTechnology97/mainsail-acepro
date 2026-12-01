@@ -90,12 +90,15 @@
                         <tr v-for="row in runtimeRows(unit)" :key="row.key">
                             <td>{{ row.label }}</td>
                             <td class="text-right text-no-wrap" :class="{ 'font-weight-bold': row.changed }">
-                                {{ row.value }} {{ row.unit }}
-                                <span v-if="row.changed" class="text--secondary">(default {{ row.def }})</span>
+                                {{ row.text }}
+                                <span v-if="row.changed" class="text--secondary">(default {{ row.defText }})</span>
                             </td>
                         </tr>
                     </tbody>
                 </v-simple-table>
+                <div v-if="preloadHold(unit)" class="text-caption text--secondary mt-1">
+                    Automatic preload held: {{ preloadHold(unit) }}.
+                </div>
                 <div v-if="blockedBy(unit).length" class="text-caption warning--text mt-1">
                     The ACE refuses changes now: {{ blockedBy(unit).join(', ') }}.
                 </div>
@@ -197,14 +200,21 @@ const STOP_REASONS: Record<string, string> = {
     host_silence: 'Klipper silent for 30 s (watchdog)',
 }
 
-type RuntimeKey = 'preload_mm' | 'insertion_filter_ms' | 'assist_segment_mm' | 'assist_speed' | 'host_stop_rewind_mm'
+type RuntimeKey =
+    | 'preload_mm'
+    | 'insertion_filter_ms'
+    | 'assist_segment_mm'
+    | 'assist_speed'
+    | 'host_stop_rewind_mm'
+    | 'auto_preload_mode'
 
-const RUNTIME_SETTINGS: { key: RuntimeKey; label: string; unit: string; def: number }[] = [
+const RUNTIME_SETTINGS: { key: RuntimeKey; label: string; unit: string; def: number; names?: string[] }[] = [
     { key: 'preload_mm', label: 'Preload length', unit: 'mm', def: 650 },
     { key: 'insertion_filter_ms', label: 'Insertion filter', unit: 'ms', def: 500 },
     { key: 'assist_segment_mm', label: 'Assist push segment', unit: 'mm', def: 17 },
     { key: 'assist_speed', label: 'Assist speed', unit: '', def: 28 },
     { key: 'host_stop_rewind_mm', label: 'Rewind after an assist stop', unit: 'mm', def: 13 },
+    { key: 'auto_preload_mode', label: 'Automatic preload', unit: '', def: 1, names: ['off', 'stock', 'coordinated'] },
 ]
 
 interface RuntimeRow {
@@ -213,6 +223,8 @@ interface RuntimeRow {
     unit: string
     def: number
     value: number
+    text: string
+    defText: string
     changed: boolean
 }
 
@@ -309,11 +321,20 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
         const config = this.diag(unit).runtime_config
         if (!config) return []
         // a setting the firmware does not have is missing from its reply
+        const text = (s: typeof RUNTIME_SETTINGS[number], v: number) =>
+            s.names?.[v] ?? `${v}${s.unit ? ' ' + s.unit : ''}`
         return RUNTIME_SETTINGS.filter((s) => config[s.key] !== undefined).map((s) => ({
             ...s,
             value: config[s.key] as number,
+            text: text(s, config[s.key] as number),
+            defText: text(s, s.def),
             changed: config[s.key] !== s.def,
         }))
+    }
+
+    preloadHold(unit: AceUnit): string {
+        const hold = this.diag(unit).runtime_config?.preload_hold
+        return hold && hold !== 'none' ? hold : ''
     }
 
     blockedBy(unit: AceUnit): string[] {

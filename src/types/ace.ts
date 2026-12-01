@@ -123,6 +123,10 @@ export interface AceDiagnostics {
         assist_segment_mm: number
         assist_speed: number
         host_stop_rewind_mm?: number // OpenACE unwind1a, 0..13 (stock 13)
+        auto_preload_mode?: number // OpenACE preloadmode1a: 0 off, 1 stock, 2 coordinated
+        loaded_slot_mask?: number | null
+        preload_hold?: string // why the ACE holds its automatic preload ('none': it does not)
+        preload_queue_raw?: number[] | null
         blocked_by?: string[] // why the ACE refuses changes right now (empty: it accepts them)
     }
 }
