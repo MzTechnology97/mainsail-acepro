@@ -41,6 +41,66 @@ export interface AceInstanceState {
     feed_assist_count?: number // device counter, grows while the unit assists
     max_dryer_temperature?: number
     slots?: Partial<AceSlot>[]
+    // OpenACE firmware (custom ACE1 firmware), only when the unit runs it
+    feed_assist?: AceFeedAssistStatus
+    input_presence?: (number | null)[] // per slot: 1 filament at the input, 0 none, null unknown
+    last_input_loss?: AceInputLoss | null
+    firmware_features?: Record<string, number>
+    diagnostics?: AceDiagnostics
+}
+
+/** fa_arm_status: what the ACE itself says about feed assist. */
+export interface AceFeedAssistStatus {
+    requested_slot: number | null
+    active_slot: number | null
+    armed: boolean
+    phase: string // off, arming, armed_wait_buffer, commanded_push, suspended, stopping, fault
+    last_stop_reason: string
+}
+
+/** fa_input_loss: the last time the ACE input had no filament for 2 s while assisting. */
+export interface AceInputLoss {
+    slot: number
+    tick: number // ms since the ACE started
+}
+
+export interface AceAssistEvent {
+    seq: number
+    tick: number
+    event: string
+    slot: number | null
+    count: number
+}
+
+/** The driver's latest read of the firmware diagnostics. */
+export interface AceDiagnostics {
+    time?: number // unix seconds
+    reason?: string
+    partial?: boolean
+    sequence?: number
+    capacity?: number
+    events?: AceAssistEvent[]
+    link?: {
+        crc_valid: number
+        crc_invalid: number
+        reset_flags: string[]
+    } | null
+    watchdog?: {
+        timeout_ms: number
+        tracked_slot: number | null
+        latched: boolean
+        heartbeat_age_ms: number
+    } | null
+    input_presence?: (number | null)[] | null
+    last_input_loss?: AceInputLoss | null
+    snapshot?: { uptime_ms: number; op: number; motor_error: number }
+    runtime_config?: {
+        available: boolean
+        preload_mm: number
+        insertion_filter_ms: number
+        assist_segment_mm: number
+        assist_speed: number
+    }
 }
 
 /** Usage counters; older drivers publish only tool_changes, purge_mm and cuts. */
@@ -56,6 +116,8 @@ export interface AceStats {
     feed_assist_restores?: number
     disconnects?: number
     tangle_pauses?: number
+    assist_drops?: number
+    input_losses?: number
 }
 
 export type AceRunoutStrategy = 'manual_order' | 'slot_order' | 'chain'

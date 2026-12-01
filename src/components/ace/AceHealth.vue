@@ -98,7 +98,10 @@ type StatName = keyof AceStats
 const COUNTER_GROUPS: { title: string; names: StatName[] }[] = [
     { title: 'Filament moves', names: ['loads', 'unloads', 'tool_changes', 'runout_swaps'] },
     { title: 'Tip and purge', names: ['tip_forms', 'cuts', 'purge_mm'] },
-    { title: 'Recoveries', names: ['refeeds', 'feed_assist_restores', 'disconnects', 'tangle_pauses'] },
+    {
+        title: 'Recoveries',
+        names: ['refeeds', 'feed_assist_restores', 'assist_drops', 'input_losses', 'disconnects', 'tangle_pauses'],
+    },
 ]
 
 const COUNTER_LABELS: Record<StatName, string> = {
@@ -113,6 +116,8 @@ const COUNTER_LABELS: Record<StatName, string> = {
     feed_assist_restores: 'Feed-assist restores',
     disconnects: 'USB disconnects',
     tangle_pauses: 'Tangle pauses',
+    assist_drops: 'Feed-assist drops (ACE)',
+    input_losses: 'Input losses (ACE)',
 }
 
 interface CounterRow {
@@ -175,6 +180,9 @@ export default class AceHealth extends Mixins(AceMixin) {
         const slot = unit.state.feed_assist_slot
         const count = unit.state.feed_assist_count
         const parts = [typeof slot === 'number' && slot >= 0 ? `slot ${slot + 1}` : 'off']
+        // OpenACE firmware tells what the unit itself is doing
+        const phase = unit.state.feed_assist?.phase
+        if (phase) parts.push(`ACE ${phase.replace(/_/g, ' ')}`)
         if (typeof count === 'number') parts.push(`count ${count}`)
         return parts.join(' · ')
     }
