@@ -86,6 +86,9 @@
                         </tr>
                     </tbody>
                 </v-simple-table>
+                <div v-if="blockedBy(unit).length" class="text-caption warning--text mt-1">
+                    The ACE refuses changes now: {{ blockedBy(unit).join(', ') }}.
+                </div>
                 <div class="text-caption text--secondary mt-1">
                     Kept in the ACE's memory only: back to the defaults when the ACE restarts. Change them with
                     ACE_RUNTIME_CONFIG while no print runs.
@@ -249,6 +252,10 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
         const config = this.diag(unit).runtime_config
         if (!config) return []
         return RUNTIME_SETTINGS.map((s) => ({ ...s, value: config[s.key], changed: config[s.key] !== s.def }))
+    }
+
+    blockedBy(unit: AceUnit): string[] {
+        return this.diag(unit).runtime_config?.blocked_by ?? []
     }
 
     capturedText(unit: AceUnit): string {

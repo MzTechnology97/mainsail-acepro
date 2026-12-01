@@ -100,6 +100,7 @@ export interface AceDiagnostics {
         insertion_filter_ms: number
         assist_segment_mm: number
         assist_speed: number
+        blocked_by?: string[] // why the ACE refuses changes right now (empty: it accepts them)
     }
 }
 
