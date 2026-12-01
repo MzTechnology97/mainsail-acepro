@@ -40,6 +40,16 @@
                     </v-card-text>
                 </panel>
 
+                <panel
+                    v-if="aceFirmwareDiag"
+                    :icon="mdiChip"
+                    title="ACE firmware diagnostics"
+                    card-class="ace-page-fw-diag">
+                    <v-card-text class="pt-3">
+                        <ace-firmware-diag />
+                    </v-card-text>
+                </panel>
+
                 <panel :icon="mdiAllInclusive" title="Endless spool" card-class="ace-page-endless">
                     <v-card-text class="pt-3">
                         <v-chip small label :color="endlessOn ? 'success' : undefined" class="mb-2">
@@ -82,10 +92,11 @@
 
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
-import { mdiAllInclusive, mdiContentCut, mdiDatabase, mdiHeartPulse, mdiTrayFull } from '@mdi/js'
+import { mdiAllInclusive, mdiChip, mdiContentCut, mdiDatabase, mdiHeartPulse, mdiTrayFull } from '@mdi/js'
 import AceMixin, { aceUi } from '@/components/mixins/ace'
 import Panel from '@/components/ui/Panel.vue'
 import AceDialogs from '@/components/ace/AceDialogs.vue'
+import AceFirmwareDiag from '@/components/ace/AceFirmwareDiag.vue'
 import AceHealth from '@/components/ace/AceHealth.vue'
 import AceProgress from '@/components/ace/AceProgress.vue'
 import AceRackUnit from '@/components/ace/AceRackUnit.vue'
@@ -97,6 +108,7 @@ import AceStatusRow from '@/components/ace/AceStatusRow.vue'
     components: {
         Panel,
         AceDialogs,
+        AceFirmwareDiag,
         AceHealth,
         AceProgress,
         AceRackUnit,
@@ -107,6 +119,7 @@ import AceStatusRow from '@/components/ace/AceStatusRow.vue'
 })
 export default class PageAce extends Mixins(AceMixin) {
     mdiAllInclusive = mdiAllInclusive
+    mdiChip = mdiChip
     mdiContentCut = mdiContentCut
     mdiDatabase = mdiDatabase
     mdiHeartPulse = mdiHeartPulse
@@ -120,6 +133,11 @@ export default class PageAce extends Mixins(AceMixin) {
 
     get endlessMode(): string {
         return this.aceManager?.endless_spool_match_mode ?? 'exact'
+    }
+
+    /** Only units on OpenACE firmware report feed-assist diagnostics. */
+    get aceFirmwareDiag(): boolean {
+        return this.aceUnits.some((u) => Object.keys(u.state.firmware_features ?? {}).length > 0)
     }
 
     get runoutOrderSupported(): boolean {
