@@ -197,13 +197,14 @@ const STOP_REASONS: Record<string, string> = {
     host_silence: 'Klipper silent for 30 s (watchdog)',
 }
 
-type RuntimeKey = 'preload_mm' | 'insertion_filter_ms' | 'assist_segment_mm' | 'assist_speed'
+type RuntimeKey = 'preload_mm' | 'insertion_filter_ms' | 'assist_segment_mm' | 'assist_speed' | 'host_stop_rewind_mm'
 
 const RUNTIME_SETTINGS: { key: RuntimeKey; label: string; unit: string; def: number }[] = [
     { key: 'preload_mm', label: 'Preload length', unit: 'mm', def: 650 },
     { key: 'insertion_filter_ms', label: 'Insertion filter', unit: 'ms', def: 500 },
     { key: 'assist_segment_mm', label: 'Assist push segment', unit: 'mm', def: 17 },
     { key: 'assist_speed', label: 'Assist speed', unit: '', def: 28 },
+    { key: 'host_stop_rewind_mm', label: 'Rewind after an assist stop', unit: 'mm', def: 13 },
 ]
 
 interface RuntimeRow {
@@ -307,7 +308,12 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
     runtimeRows(unit: AceUnit): RuntimeRow[] {
         const config = this.diag(unit).runtime_config
         if (!config) return []
-        return RUNTIME_SETTINGS.map((s) => ({ ...s, value: config[s.key], changed: config[s.key] !== s.def }))
+        // a setting the firmware does not have is missing from its reply
+        return RUNTIME_SETTINGS.filter((s) => config[s.key] !== undefined).map((s) => ({
+            ...s,
+            value: config[s.key] as number,
+            changed: config[s.key] !== s.def,
+        }))
     }
 
     blockedBy(unit: AceUnit): string[] {
