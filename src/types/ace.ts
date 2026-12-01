@@ -71,6 +71,7 @@ export interface AceAssistEvent {
     slot: number | null
     count: number
     hall?: { decision: string | number; gpio_mask: number } // hall_decision_changed only
+    inputs?: { before: number[]; after: number[] } // input_presence_changed_sampled only
 }
 
 /** OpenACE halltrace1: last sample of the buffer sensors while feed assist is armed. */
@@ -92,6 +93,7 @@ export interface AceDiagnostics {
     sequence?: number
     capacity?: number
     events?: AceAssistEvent[]
+    critical_events?: AceAssistEvent[] // OpenACE critical1: stops/faults ring, its own sequence
     link?: {
         crc_valid: number
         crc_invalid: number

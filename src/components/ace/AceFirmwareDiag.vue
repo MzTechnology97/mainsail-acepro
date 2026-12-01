@@ -130,7 +130,28 @@
                                 <span v-if="ev.hall" class="text--secondary">
                                     ({{ ev.hall.decision }}, GPIO {{ ev.hall.gpio_mask }})
                                 </span>
+                                <span v-if="ev.inputs" class="text--secondary">
+                                    ({{ ev.inputs.before.join('') }} → {{ ev.inputs.after.join('') }})
+                                </span>
                             </td>
+                            <td>{{ ev.slot === null ? '–' : ev.slot + 1 }}</td>
+                        </tr>
+                    </tbody>
+                </v-simple-table>
+            </template>
+
+            <template v-if="criticalEvents(unit).length">
+                <div class="text-subtitle-2 mt-3 mb-1">
+                    Stops and faults
+                    <span class="text-caption text--secondary">
+                        (newest first, kept apart so selector moves cannot push them out)
+                    </span>
+                </div>
+                <v-simple-table dense>
+                    <tbody>
+                        <tr v-for="ev in criticalEvents(unit)" :key="'c' + ev.seq">
+                            <td class="text-no-wrap">{{ duration(ev.tick) }}</td>
+                            <td>{{ humanize(ev.event) }}</td>
                             <td>{{ ev.slot === null ? '–' : ev.slot + 1 }}</td>
                         </tr>
                     </tbody>
@@ -273,6 +294,10 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
         if (!t) return ''
         const decision = ['not evaluated', 'no demand', 'demand'][t.decision] ?? t.decision
         return `assist on slot ${t.slot + 1}: last decision ${decision}, ${t.changes} changes in ${t.samples} samples (GPIO mask ${t.gpio_mask})`
+    }
+
+    criticalEvents(unit: AceUnit): AceAssistEvent[] {
+        return [...(this.diag(unit).critical_events ?? [])].reverse()
     }
 
     events(unit: AceUnit): AceAssistEvent[] {
