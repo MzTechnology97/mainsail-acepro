@@ -104,6 +104,15 @@
                         {{ feeding ? 'Feed assist off' : 'Feed assist on' }}
                     </v-btn>
                 </div>
+                <v-switch
+                    :input-value="syncOn"
+                    :disabled="!klipperReadyForGui || !aceEnabled"
+                    label="Extruder sync while printing (flexible filament)"
+                    :hint="syncHint"
+                    persistent-hint
+                    dense
+                    class="mt-3"
+                    @change="setSync" />
                 <v-row dense class="mt-2 align-center">
                     <v-col cols="4">
                         <v-text-field
@@ -242,6 +251,21 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
 
     get empty(): boolean {
         return this.aceSlotIsEmpty(this.slotState)
+    }
+
+    /** Per-slot setting kept by the driver, also while the slot is empty. */
+    get syncOn(): boolean {
+        return (this.aceManager?.sync_tools ?? []).includes(this.tool)
+    }
+
+    get syncHint(): string {
+        if (!this.aceManager?.sync_supported)
+            return 'The ACE firmware has no extruder sync yet: this slot keeps feed assist.'
+        return 'Only while printing with this slot in the toolhead; loads, unloads and spool changes stay as they are. Can be changed during a print.'
+    }
+
+    setSync(on: boolean): void {
+        this.aceSend(`ACE_SET_SYNC T=${this.tool} ENABLE=${on ? 1 : 0}`, `ace_sync_${this.tool}`)
     }
 
     get rfid(): boolean {

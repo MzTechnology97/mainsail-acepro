@@ -26,6 +26,15 @@
                             <span class="text--secondary ml-1">
                                 · last stop: {{ stopReason(unit.state.feed_assist.last_stop_reason) }}
                             </span>
+                            <v-btn
+                                v-if="assistTool(unit) !== null"
+                                x-small
+                                outlined
+                                class="ml-2"
+                                :disabled="!klipperReadyForGui || aceToolchangeActive"
+                                @click="toggleAssist(unit)">
+                                {{ assistOn(unit) ? 'Stop' : 'Start' }} on T{{ assistTool(unit) }}
+                            </v-btn>
                         </td>
                     </tr>
                     <tr v-if="inputs(unit).length">
@@ -51,6 +60,10 @@
                             </v-chip>
                             <v-chip x-small label>shared: {{ diag(unit).snapshot.hall2 }}</v-chip>
                             <div v-if="hallTrace(unit)" class="text-caption">{{ hallTraceText(unit) }}</div>
+                            <div class="text-caption text--secondary">
+                                <span v-if="selectorText(unit)">selector {{ selectorText(unit) }} ·</span>
+                                {{ snapshotAge(unit) }}
+                            </div>
                         </td>
                     </tr>
                     <tr v-if="hasInputLoss(unit)">
@@ -84,12 +97,67 @@
             </v-simple-table>
 
             <template v-if="runtimeRows(unit).length">
-                <div class="text-subtitle-2 mt-3 mb-1">Runtime settings</div>
+                <div class="d-flex align-center mt-3 mb-1">
+                    <span class="text-subtitle-2">Runtime settings</span>
+                    <v-spacer />
+                    <template v-if="editUnit === unit.index">
+                        <v-btn x-small text class="mr-1" @click="editUnit = null">Cancel</v-btn>
+                        <v-btn x-small color="primary" :disabled="!canApply(unit)" @click="applyEdit(unit)">
+                            Apply and save
+                        </v-btn>
+                    </template>
+                    <template v-else>
+                        <v-btn
+                            v-if="hasSaved(unit)"
+                            x-small
+                            text
+                            class="mr-1"
+                            :disabled="!canEditRuntime"
+                            @click="forgetSaved(unit)">
+                            Back to config
+                        </v-btn>
+                        <v-btn
+                            x-small
+                            outlined
+                            :disabled="!canEditRuntime"
+                            :title="canEditRuntime ? '' : 'Only with no print running'"
+                            @click="startEdit(unit)">
+                            Edit
+                        </v-btn>
+                    </template>
+                </div>
                 <v-simple-table dense>
                     <tbody>
                         <tr v-for="row in runtimeRows(unit)" :key="row.key">
-                            <td>{{ row.label }}</td>
-                            <td class="text-right text-no-wrap" :class="{ 'font-weight-bold': row.changed }">
+                            <td>
+                                {{ row.label }}
+                                <v-chip v-if="row.saved" x-small label outlined class="ml-1">saved</v-chip>
+                            </td>
+                            <td v-if="editUnit === unit.index" class="text-right" style="width: 170px">
+                                <v-select
+                                    v-if="row.names"
+                                    v-model.number="draft[row.key]"
+                                    :items="modeItems(unit, row)"
+                                    dense
+                                    hide-details
+                                    class="mt-0 pt-0" />
+                                <v-text-field
+                                    v-else
+                                    v-model.number="draft[row.key]"
+                                    type="number"
+                                    :min="row.min"
+                                    :max="row.max"
+                                    :suffix="row.unit"
+                                    :error="!draftValid(row)"
+                                    :title="`${row.min}..${row.max}`"
+                                    dense
+                                    hide-details
+                                    class="mt-0 pt-0" />
+                            </td>
+                            <td
+                                v-else
+                                class="text-right text-no-wrap"
+                                :class="{ 'font-weight-bold': row.changed }">
                                 {{ row.text }}
                                 <span v-if="row.changed" class="text--secondary">(default {{ row.defText }})</span>
                             </td>
@@ -99,12 +167,17 @@
                 <div v-if="preloadHold(unit)" class="text-caption text--secondary mt-1">
                     Automatic preload held: {{ preloadHold(unit) }}.
                 </div>
+                <div v-if="insertionEligible(unit) !== null" class="text-caption text--secondary mt-1">
+                    Next insertion preloads on:
+                    {{ insertionEligible(unit).length ? 'slot ' + insertionEligible(unit).join(', ') : 'no slot' }}
+                    (a slot must stay empty 2 s first).
+                </div>
                 <div v-if="blockedBy(unit).length" class="text-caption warning--text mt-1">
                     The ACE refuses changes now: {{ blockedBy(unit).join(', ') }}.
                 </div>
                 <div class="text-caption text--secondary mt-1">
-                    Kept in the ACE's memory only: back to the defaults when the ACE restarts. Change them with
-                    ACE_RUNTIME_CONFIG while no print runs.
+                    The ACE keeps them in memory only; the driver writes the config values, or the ones saved here,
+                    again at every connect. They can be changed only with no print running.
                 </div>
             </template>
 
@@ -207,25 +280,43 @@ type RuntimeKey =
     | 'assist_speed'
     | 'host_stop_rewind_mm'
     | 'auto_preload_mode'
+    | 'input_loss_rewind_mm'
 
-const RUNTIME_SETTINGS: { key: RuntimeKey; label: string; unit: string; def: number; names?: string[] }[] = [
-    { key: 'preload_mm', label: 'Preload length', unit: 'mm', def: 650 },
-    { key: 'insertion_filter_ms', label: 'Insertion filter', unit: 'ms', def: 500 },
-    { key: 'assist_segment_mm', label: 'Assist push segment', unit: 'mm', def: 17 },
-    { key: 'assist_speed', label: 'Assist speed', unit: '', def: 28 },
-    { key: 'host_stop_rewind_mm', label: 'Rewind after an assist stop', unit: 'mm', def: 13 },
-    { key: 'auto_preload_mode', label: 'Automatic preload', unit: '', def: 1, names: ['off', 'stock', 'coordinated'] },
-]
-
-interface RuntimeRow {
+interface RuntimeSetting {
     key: RuntimeKey
     label: string
     unit: string
     def: number
+    min: number
+    max: number
+    names?: string[]
+}
+
+// ranges as the driver checks them (acepro-any-klipper assist_diag.RUNTIME_KEYS)
+const RUNTIME_SETTINGS: RuntimeSetting[] = [
+    { key: 'preload_mm', label: 'Preload length', unit: 'mm', def: 650, min: 300, max: 650 },
+    { key: 'insertion_filter_ms', label: 'Insertion filter', unit: 'ms', def: 500, min: 500, max: 3000 },
+    { key: 'assist_segment_mm', label: 'Assist push segment', unit: 'mm', def: 17, min: 5, max: 17 },
+    { key: 'assist_speed', label: 'Assist speed', unit: '', def: 28, min: 10, max: 28 },
+    { key: 'host_stop_rewind_mm', label: 'Rewind after an assist stop', unit: 'mm', def: 13, min: 0, max: 13 },
+    { key: 'input_loss_rewind_mm', label: 'Rewind after a spool end', unit: 'mm', def: 0, min: 0, max: 13 },
+    {
+        key: 'auto_preload_mode',
+        label: 'Automatic preload',
+        unit: '',
+        def: 1,
+        min: 0,
+        max: 3,
+        names: ['off', 'stock', 'coordinated', 'insertion only'],
+    },
+]
+
+interface RuntimeRow extends RuntimeSetting {
     value: number
     text: string
     defText: string
     changed: boolean
+    saved: boolean
 }
 
 @Component
@@ -323,18 +414,145 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
         // a setting the firmware does not have is missing from its reply
         const text = (s: typeof RUNTIME_SETTINGS[number], v: number) =>
             s.names?.[v] ?? `${v}${s.unit ? ' ' + s.unit : ''}`
+        const saved = unit.state.runtime_saved ?? {}
         return RUNTIME_SETTINGS.filter((s) => config[s.key] !== undefined).map((s) => ({
             ...s,
             value: config[s.key] as number,
             text: text(s, config[s.key] as number),
             defText: text(s, s.def),
             changed: config[s.key] !== s.def,
+            saved: s.key in saved,
         }))
+    }
+
+    // ---- editing the runtime settings (saved by the driver, written at every connect)
+    editUnit: number | null = null
+    draft: Record<string, number> = {}
+
+    get canEditRuntime(): boolean {
+        return this.klipperReadyForGui && !this.printerIsPrinting
+    }
+
+    startEdit(unit: AceUnit): void {
+        this.draft = Object.fromEntries(this.runtimeRows(unit).map((r) => [r.key, r.value]))
+        this.editUnit = unit.index
+    }
+
+    modeItems(unit: AceUnit, row: RuntimeRow): { text: string; value: number }[] {
+        const insertOnly = 'fa_preload_insert_only' in (unit.state.firmware_features ?? {})
+        return (row.names ?? [])
+            .map((text, value) => ({ text, value }))
+            .filter((item) => item.value < 3 || insertOnly)
+    }
+
+    draftValid(row: RuntimeRow): boolean {
+        const v = Number(this.draft[row.key])
+        return Number.isInteger(v) && v >= row.min && v <= row.max
+    }
+
+    draftChanges(unit: AceUnit): string[] {
+        return this.runtimeRows(unit)
+            .filter((r) => Number(this.draft[r.key]) !== r.value)
+            .map((r) => `${r.key.toUpperCase()}=${Number(this.draft[r.key])}`)
+    }
+
+    canApply(unit: AceUnit): boolean {
+        return (
+            this.canEditRuntime &&
+            this.draftChanges(unit).length > 0 &&
+            this.runtimeRows(unit).every((r) => this.draftValid(r))
+        )
+    }
+
+    applyEdit(unit: AceUnit): void {
+        this.aceSend(
+            `ACE_RUNTIME_CONFIG INSTANCE=${unit.index} ${this.draftChanges(unit).join(' ')} SAVE=1`,
+            `ace_runtime_${unit.index}`
+        )
+        this.editUnit = null
+    }
+
+    hasSaved(unit: AceUnit): boolean {
+        return Object.keys(unit.state.runtime_saved ?? {}).length > 0
+    }
+
+    forgetSaved(unit: AceUnit): void {
+        this.aceConfirm(
+            'Back to the config',
+            'Drop the settings saved from here: the ACE gets the values of sv08_ace.cfg again (firmware defaults where the config has none).',
+            `ACE_RUNTIME_CONFIG INSTANCE=${unit.index} FORGET=1`
+        )
+        this.editUnit = null
+    }
+
+    // ---- feed assist on the loaded slot
+    /** The loaded tool when it is on this unit, else null. */
+    assistTool(unit: AceUnit): number | null {
+        const tool = this.aceCurrentTool
+        return this.aceUnitSlots(unit).some((s) => s.tool === tool) ? tool : null
+    }
+
+    assistOn(unit: AceUnit): boolean {
+        const fa = unit.state.feed_assist
+        if (fa) return fa.requested_slot !== null || fa.active_slot !== null
+        return (unit.state.feed_assist_slot ?? -1) >= 0
+    }
+
+    toggleAssist(unit: AceUnit): void {
+        const tool = this.assistTool(unit)
+        if (tool === null) return
+        if (!this.assistOn(unit)) {
+            this.aceSend(`ACE_ENABLE_FEED_ASSIST T=${tool}`, `ace_assist_${unit.index}`)
+            return
+        }
+        const gcode = `ACE_DISABLE_FEED_ASSIST T=${tool}`
+        if (!this.printerIsPrinting) {
+            this.aceSend(gcode, `ace_assist_${unit.index}`)
+            return
+        }
+        this.aceConfirm(
+            'Stop feed assist',
+            `While printing, without feed assist the extruder pulls T${tool} through the whole tube by itself: it can under-extrude and trip a tangle sensor. Stop it?`,
+            gcode
+        )
+    }
+
+    // ---- live snapshot (driver diagnostics_live_interval)
+    now = Date.now()
+    clock: number | null = null
+
+    mounted(): void {
+        this.clock = window.setInterval(() => (this.now = Date.now()), 1000)
+    }
+
+    beforeDestroy(): void {
+        if (this.clock !== null) window.clearInterval(this.clock)
+    }
+
+    snapshotAge(unit: AceUnit): string {
+        const t = this.diag(unit).snapshot?.time
+        if (!t) return ''
+        const s = Math.max(0, Math.round(this.now / 1000 - t))
+        return s < 5 ? 'live' : `read ${this.duration(s * 1000)} ago`
+    }
+
+    selectorText(unit: AceUnit): string {
+        const sel = this.diag(unit).snapshot?.selector
+        if (!Array.isArray(sel)) return ''
+        return sel[0] === 0 && sel[1] === 0 ? 'free (Z0)' : `position ${sel.join(' → ')}`
     }
 
     preloadHold(unit: AceUnit): string {
         const hold = this.diag(unit).runtime_config?.preload_hold
         return hold && hold !== 'none' ? hold : ''
+    }
+
+    /** Mode 3 (insertion only): slots (1-based) whose next insertion is preloaded; null otherwise. */
+    insertionEligible(unit: AceUnit): number[] | null {
+        const config = this.diag(unit).runtime_config
+        const mask = config?.insertion_eligible_mask
+        if (config?.auto_preload_mode !== 3 || typeof mask !== 'number') return null
+        return [0, 1, 2, 3].filter((slot) => mask & (1 << slot)).map((slot) => slot + 1)
     }
 
     blockedBy(unit: AceUnit): string[] {
