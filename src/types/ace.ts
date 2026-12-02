@@ -123,7 +123,9 @@ export interface AceDiagnostics {
         assist_segment_mm: number
         assist_speed: number
         host_stop_rewind_mm?: number // OpenACE unwind1a, 0..13 (stock 13)
-        auto_preload_mode?: number // OpenACE preloadmode1a: 0 off, 1 stock, 2 coordinated
+        auto_preload_mode?: number // OpenACE preloadmode1a: 0 off, 1 stock, 2 coordinated, 3 insertion only (2a)
+        input_loss_rewind_mm?: number // OpenACE preloadmode2a: rewind after a spool end, 0..13 (default 0)
+        insertion_eligible_mask?: number | null // preloadmode2a mode 3: slots whose next insertion preloads
         loaded_slot_mask?: number | null
         preload_hold?: string // why the ACE holds its automatic preload ('none': it does not)
         preload_queue_raw?: number[] | null

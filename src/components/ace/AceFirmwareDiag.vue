@@ -99,6 +99,11 @@
                 <div v-if="preloadHold(unit)" class="text-caption text--secondary mt-1">
                     Automatic preload held: {{ preloadHold(unit) }}.
                 </div>
+                <div v-if="insertionEligible(unit) !== null" class="text-caption text--secondary mt-1">
+                    Next insertion preloads on:
+                    {{ insertionEligible(unit).length ? 'slot ' + insertionEligible(unit).join(', ') : 'no slot' }}
+                    (a slot must stay empty 2 s first).
+                </div>
                 <div v-if="blockedBy(unit).length" class="text-caption warning--text mt-1">
                     The ACE refuses changes now: {{ blockedBy(unit).join(', ') }}.
                 </div>
@@ -207,6 +212,7 @@ type RuntimeKey =
     | 'assist_speed'
     | 'host_stop_rewind_mm'
     | 'auto_preload_mode'
+    | 'input_loss_rewind_mm'
 
 const RUNTIME_SETTINGS: { key: RuntimeKey; label: string; unit: string; def: number; names?: string[] }[] = [
     { key: 'preload_mm', label: 'Preload length', unit: 'mm', def: 650 },
@@ -214,7 +220,14 @@ const RUNTIME_SETTINGS: { key: RuntimeKey; label: string; unit: string; def: num
     { key: 'assist_segment_mm', label: 'Assist push segment', unit: 'mm', def: 17 },
     { key: 'assist_speed', label: 'Assist speed', unit: '', def: 28 },
     { key: 'host_stop_rewind_mm', label: 'Rewind after an assist stop', unit: 'mm', def: 13 },
-    { key: 'auto_preload_mode', label: 'Automatic preload', unit: '', def: 1, names: ['off', 'stock', 'coordinated'] },
+    { key: 'input_loss_rewind_mm', label: 'Rewind after a spool end', unit: 'mm', def: 0 },
+    {
+        key: 'auto_preload_mode',
+        label: 'Automatic preload',
+        unit: '',
+        def: 1,
+        names: ['off', 'stock', 'coordinated', 'insertion only'],
+    },
 ]
 
 interface RuntimeRow {
@@ -335,6 +348,14 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
     preloadHold(unit: AceUnit): string {
         const hold = this.diag(unit).runtime_config?.preload_hold
         return hold && hold !== 'none' ? hold : ''
+    }
+
+    /** Mode 3 (insertion only): slots (1-based) whose next insertion is preloaded; null otherwise. */
+    insertionEligible(unit: AceUnit): number[] | null {
+        const config = this.diag(unit).runtime_config
+        const mask = config?.insertion_eligible_mask
+        if (config?.auto_preload_mode !== 3 || typeof mask !== 'number') return null
+        return [0, 1, 2, 3].filter((slot) => mask & (1 << slot)).map((slot) => slot + 1)
     }
 
     blockedBy(unit: AceUnit): string[] {
