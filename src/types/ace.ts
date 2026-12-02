@@ -47,6 +47,7 @@ export interface AceInstanceState {
     last_input_loss?: AceInputLoss | null
     firmware_features?: Record<string, number>
     diagnostics?: AceDiagnostics
+    runtime_saved?: Record<string, number> // runtime settings saved from Mainsail, written at every connect
 }
 
 /** fa_arm_status: what the ACE itself says about feed assist. */
@@ -113,6 +114,9 @@ export interface AceDiagnostics {
         motor_error: number
         hall1?: number[]
         hall2?: number
+        selector?: number[] // [actual, target]; [0, 0] = free (Z0)
+        presence?: number[]
+        time?: number // unix seconds of the read (driver live view)
         hall_trace?: AceHallTrace | null
         assist_stop_complete?: boolean
     }
