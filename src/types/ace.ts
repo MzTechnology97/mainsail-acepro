@@ -190,6 +190,7 @@ export interface AceManagerState {
     runout?: AceRunout | null
     sync_tools?: number[] // tools with extruder sync on (ACE_SET_SYNC), kept while a slot is empty
     sync_supported?: boolean // an ACE runs firmware with extruder sync (OpenACE fa_sync_feed)
+    logic?: Record<string, boolean> // driver behaviours switched with ACE_SET_LOGIC, kept across restarts
     toolchange_in_progress?: boolean
     toolchange_phase?: string
     toolchange_steps?: string[]
