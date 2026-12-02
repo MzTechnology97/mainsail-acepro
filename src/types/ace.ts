@@ -188,6 +188,8 @@ export interface AceManagerState {
     runout_order?: number[] // global tools, [] = automatic (slot order)
     runout_groups?: AceRunoutGroup[]
     runout?: AceRunout | null
+    sync_tools?: number[] // tools with extruder sync on (ACE_SET_SYNC), kept while a slot is empty
+    sync_supported?: boolean // an ACE runs firmware with extruder sync (OpenACE fa_sync_feed)
     toolchange_in_progress?: boolean
     toolchange_phase?: string
     toolchange_steps?: string[]
