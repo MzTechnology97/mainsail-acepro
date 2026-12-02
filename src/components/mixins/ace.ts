@@ -128,7 +128,7 @@ export default class AceMixin extends Mixins(BaseMixin) {
 
     get aceToolMapText(): string {
         return Object.entries(this.aceManager?.tool_map ?? {})
-            .map(([from, to]) => `T${from}→T${to}`)
+            .map(([from, to]) => `file T${from} → T${to}`)
             .join(', ')
     }
 

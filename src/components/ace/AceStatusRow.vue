@@ -42,9 +42,11 @@
                 :color="aceManager.tool_map_active ? 'primary' : undefined"
                 :close="!printerIsPrinting"
                 class="mr-1 mb-1"
-                :title="aceManager.tool_map_file ? `For ${aceManager.tool_map_file}` : undefined"
+                :title="`Tool of the sliced file → ACE slot that prints it${
+                    aceManager.tool_map_file ? ` (${aceManager.tool_map_file})` : ''
+                }`"
                 @click:close="aceSend('ACE_CLEAR_TOOL_MAP', 'ace_tool_map')">
-                Spools: {{ aceToolMapText }}
+                Mapping: {{ aceToolMapText }}
             </v-chip>
             <v-spacer />
             <v-btn
