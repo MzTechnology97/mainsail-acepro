@@ -172,6 +172,11 @@ export default class AceSettingsMenu extends Mixins(AceMixin) {
             label: 'Unload at the end of a print',
             hint: 'Only a finished print: not after a cancel or an error',
         },
+        {
+            name: 'orbiter_first',
+            label: 'ACE still during the unload',
+            hint: 'The extruder forms the tip and pulls the filament out alone, then the ACE retracts',
+        },
     ]
 
     get logic(): Record<string, boolean> | null {
