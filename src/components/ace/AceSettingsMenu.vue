@@ -48,6 +48,21 @@
                     @change="setRfidSync(unit.index, $event)" />
             </v-list-item>
 
+            <template v-if="logic">
+                <v-divider class="my-1" />
+                <v-subheader class="ace-menu-header">Driver logic</v-subheader>
+                <v-list-item v-for="item in logicSwitches" :key="item.name">
+                    <v-switch
+                        :input-value="logic[item.name] === true"
+                        :label="item.label"
+                        :hint="item.hint"
+                        persistent-hint
+                        class="mt-0 mb-1"
+                        :disabled="!klipperReadyForGui"
+                        @change="setLogic(item.name, $event)" />
+                </v-list-item>
+            </template>
+
             <v-divider class="my-1" />
             <v-subheader class="ace-menu-header">Layout</v-subheader>
             <v-list-item>
@@ -134,6 +149,38 @@ export default class AceSettingsMenu extends Mixins(AceMixin) {
     readonly resetText =
         'Clear the loaded tool (set it to none) and the filament position back to bowden? ' +
         'Use only after an error, once all filament has been pulled back past the splitter.'
+
+    // Driver behaviours (ACE_SET_LOGIC); the driver saves them, so they survive a restart.
+    readonly logicSwitches: { name: string; label: string; hint: string }[] = [
+        {
+            name: 'spool_handoff',
+            label: 'Spool end handoff',
+            hint: 'At a spool end, an identical spool follows the old tail without stopping',
+        },
+        {
+            name: 'stall_pause',
+            label: 'Pause when the filament stops',
+            hint: 'The ACE did not push for 150 mm of extrusion: clogged nozzle or jam',
+        },
+        {
+            name: 'prefer_loaded',
+            label: 'Keep an identical loaded spool',
+            hint: 'Only when you picked no slot and set no manual sequence',
+        },
+        {
+            name: 'auto_unload',
+            label: 'Unload at the end of a print',
+            hint: 'Only a finished print: not after a cancel or an error',
+        },
+    ]
+
+    get logic(): Record<string, boolean> | null {
+        return this.aceManager?.logic ?? null
+    }
+
+    setLogic(name: string, on: boolean): void {
+        this.aceSend(`ACE_SET_LOGIC NAME=${name} ENABLE=${on ? 1 : 0}`, 'ace_logic')
+    }
 
     get endlessSpool(): boolean {
         return this.aceManager?.endless_spool_enabled === true
