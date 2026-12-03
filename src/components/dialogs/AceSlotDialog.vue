@@ -319,7 +319,7 @@
                     v-if="canRescanRfid"
                     text
                     color="primary"
-                    :disabled="!klipperReadyForGui || printerIsPrinting || aceCurrentTool >= 0"
+                    :disabled="!klipperReadyForGui || printerIsPrinting"
                     @click="rescanRfid">
                     <v-icon left small>{{ mdiNfcVariant }}</v-icon>
                     Rileggi RFID
@@ -714,7 +714,7 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
     rescanRfid(): void {
         this.aceConfirm(
             'Rileggi RFID',
-            `Rileggere il tag RFID di T${this.tool}? L'ACE può muovere il filamento di 2 mm avanti e indietro. Il percorso verso la testina deve essere libero.`,
+            `Rileggere il tag RFID di T${this.tool}? La lettura avviene a filamento fermo; la stampante non deve essere in stampa.`,
             `ACE_SCAN_RFID INSTANCE=${this.unitIndex} SLOT=${this.slotIndex}`
         )
         this.close()
