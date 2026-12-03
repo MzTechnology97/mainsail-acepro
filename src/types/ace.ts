@@ -54,8 +54,16 @@ export interface AceInstanceState {
     input_presence?: (number | null)[] // per slot: 1 filament at the input, 0 none, null unknown
     last_input_loss?: AceInputLoss | null
     firmware_features?: Record<string, number>
+    rfid_job?: AceRfidJob // OpenACE RFID scan jobs (fa_rfid_scan_jobs); {} when no job was read
     diagnostics?: AceDiagnostics
     runtime_saved?: Record<string, number> // runtime settings saved from Mainsail, written at every connect
+}
+
+/** Last read of the firmware's RFID scan jobs. */
+export interface AceRfidJob {
+    scan_id?: number
+    pending_mask?: number // bit n: slot n waits for its scan
+    active_slot_plus1?: number // slot being read + 1, 0 none
 }
 
 /** fa_arm_status: what the ACE itself says about feed assist. */

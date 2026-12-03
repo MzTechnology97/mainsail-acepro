@@ -1,7 +1,15 @@
 <template>
-    <div v-if="supported && (sequence.length || groups.length || showEmpty)" class="ace-runout">
+    <div
+        v-if="supported && (sequence.length || groups.length || showEmpty)"
+        class="ace-runout"
+        :class="{ 'ace-runout--framed': framed }">
+        <header v-if="framed" class="ace-runout-header">
+            <v-icon small color="primary">{{ mdiSwapHorizontal }}</v-icon>
+            <span class="ace-runout-title">Runout swap</span>
+            <span class="ace-runout-state">Auto</span>
+        </header>
         <div v-if="!sequence.length && !groups.length" class="text-caption text--secondary">
-            Nessuna coppia di bobine pronte ha stesso materiale e colore. L'endless spool usa la modalità di
+            Nessuna coppia di bobine pronte ha stesso materiale e colore. Il runout swap usa la modalità di
             abbinamento.
         </div>
 
@@ -127,7 +135,14 @@
 <script lang="ts">
 // Port of the K2-OpenHost CfsPanel runout swap section (mainsail-k2openhost).
 import { Component, Mixins, Prop } from 'vue-property-decorator'
-import { mdiArrowDown, mdiArrowRightThin, mdiArrowUp, mdiContentSave, mdiSortVariant } from '@mdi/js'
+import {
+    mdiArrowDown,
+    mdiArrowRightThin,
+    mdiArrowUp,
+    mdiContentSave,
+    mdiSortVariant,
+    mdiSwapHorizontal,
+} from '@mdi/js'
 import AceMixin from '@/components/mixins/ace'
 import { aceSlotColor, aceSlotMaterial } from '@/plugins/aceHelpers'
 
@@ -151,12 +166,15 @@ interface RunoutGroupView {
 export default class AceRunoutGroups extends Mixins(AceMixin) {
     /** Say so when there is no group (the ACE page); the dashboard panel stays quiet. */
     @Prop({ type: Boolean, default: false }) readonly showEmpty!: boolean
+    /** K2-style section with its own header (dashboard panel). */
+    @Prop({ type: Boolean, default: false }) readonly framed!: boolean
 
     mdiArrowDown = mdiArrowDown
     mdiArrowRightThin = mdiArrowRightThin
     mdiArrowUp = mdiArrowUp
     mdiContentSave = mdiContentSave
     mdiSortVariant = mdiSortVariant
+    mdiSwapHorizontal = mdiSwapHorizontal
 
     editing: string | null = null
     draft: number[] = []
@@ -238,6 +256,37 @@ export default class AceRunoutGroups extends Mixins(AceMixin) {
 </script>
 
 <style scoped>
+/* K2-OpenHost .cfs-runout section. */
+.ace-runout--framed {
+    padding: 10px;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 12px;
+    background: rgba(128, 128, 128, 0.05);
+}
+
+.ace-runout-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.ace-runout-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.ace-runout-state {
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 9px;
+    background: var(--v-success-base);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 16px;
+}
+
 .ace-runout-group {
     padding: 8px 10px;
     border: 1px solid rgba(128, 128, 128, 0.28);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     aceAutoMatch,
+    aceColorOutline,
     aceColorCost,
     aceDefaultTemp,
     aceDryerRemainSeconds,
@@ -378,5 +379,13 @@ describe('aceHelpers', () => {
             { unit: 0, preset: expect.objectContaining({ id: 'pla' }), tools: [0, 1] },
             { unit: 1, preset: expect.objectContaining({ id: 'abs' }), tools: [5] },
         ])
+    })
+})
+
+describe('aceColorOutline', () => {
+    it('outlines black and white filament, not mid colours', () => {
+        expect(aceColorOutline('#000000')).toBe('rgba(255, 255, 255, 0.45)')
+        expect(aceColorOutline('#FFFFFF')).toBe('rgba(0, 0, 0, 0.35)')
+        expect(aceColorOutline('#FF0000')).toBe('transparent')
     })
 })

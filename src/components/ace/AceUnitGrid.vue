@@ -1,37 +1,35 @@
 <template>
-    <div class="ace-unit rounded pa-3" :class="$vuetify.theme.dark ? 'grey darken-4' : 'grey lighten-4'">
-        <div class="d-flex align-center flex-wrap mb-2">
-            <span v-if="showTitle" class="text-h6 mr-2">ACE {{ unit.index + 1 }}</span>
-            <v-chip small label :color="aceConnectionColor(unit)" class="mr-2">
+    <!-- One ACE unit as a K2-OpenHost CFS unit section (.cfs-unit): header, 2x2 tiles, then the dryer. -->
+    <section class="ace-unit" :class="{ 'ace-unit--offline': !aceUnitConnected(unit) }">
+        <header class="ace-unit-header">
+            <span class="ace-unit-title" :title="deviceLabel">ACE {{ unit.index + 1 }}</span>
+            <v-chip x-small outlined :color="aceConnectionColor(unit)">
                 {{ aceStateLabel(unit.state.connection_state) || 'nessun dato' }}
             </v-chip>
-            <span class="text-body-2 text-truncate">{{ deviceLabel }}</span>
-            <v-spacer />
-            <span class="text-body-1" title="Camera ACE">
-                <v-icon small>{{ mdiThermometer }}</v-icon>
-                {{ temperatureLabel }}
-                <template v-if="unit.state.humidity">· {{ unit.state.humidity }}% UR</template>
+            <span class="ace-unit-env" title="Temperatura e umidità della camera ACE">
+                <span>
+                    <v-icon x-small>{{ mdiThermometer }}</v-icon>
+                    {{ temperatureLabel }}
+                </span>
+                <span v-if="unit.state.humidity">
+                    <v-icon x-small>{{ mdiWaterPercent }}</v-icon>
+                    {{ unit.state.humidity }}%
+                </span>
             </span>
+        </header>
+        <div v-if="deviceLabel" class="ace-unit-device">{{ deviceLabel }}</div>
+
+        <div class="ace-slot-grid">
+            <ace-slot-card v-for="slot in slots" :key="slot.index" :slot-state="slot" :unit="unit" />
         </div>
 
-        <v-row dense no-gutters>
-            <v-col v-for="slot in slots" :key="slot.index" cols="6" sm="3" class="px-1">
-                <ace-slot-card
-                    :slot-state="slot"
-                    :unit-index="unit.index"
-                    :feeding="unit.state.feed_assist_slot === slot.index" />
-            </v-col>
-        </v-row>
-
-        <v-divider class="my-2" />
-
-        <ace-dryer :unit="unit" />
-    </div>
+        <ace-dryer :unit="unit" class="ace-unit-dryer" />
+    </section>
 </template>
 
 <script lang="ts">
 import { Component, Mixins, Prop } from 'vue-property-decorator'
-import { mdiThermometer } from '@mdi/js'
+import { mdiThermometer, mdiWaterPercent } from '@mdi/js'
 import AceMixin from '@/components/mixins/ace'
 import { aceStateLabel } from '@/components/ace/aceLabels'
 import AceSlotCard from '@/components/ace/AceSlotCard.vue'
@@ -41,9 +39,9 @@ import { AceSlot, AceUnit } from '@/types/ace'
 @Component({ components: { AceSlotCard, AceDryer } })
 export default class AceUnitGrid extends Mixins(AceMixin) {
     @Prop({ type: Object, required: true }) readonly unit!: AceUnit
-    @Prop({ type: Boolean, default: false }) readonly showTitle!: boolean
 
     mdiThermometer = mdiThermometer
+    mdiWaterPercent = mdiWaterPercent
     readonly aceStateLabel = aceStateLabel
 
     get slots(): AceSlot[] {
@@ -59,7 +57,83 @@ export default class AceUnitGrid extends Mixins(AceMixin) {
 
     get temperatureLabel(): string {
         const temp = this.unit.state.temp
-        return typeof temp === 'number' && temp > 0 ? `${temp}°C` : '--°C'
+        return typeof temp === 'number' && temp > 0 ? `${temp} °C` : '-- °C'
     }
 }
 </script>
+
+<style scoped>
+/* Styles from K2-OpenHost .cfs-unit; each unit is its own size container for the tiles. */
+.ace-unit {
+    container-type: inline-size;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid rgba(128, 128, 128, 0.26);
+    border-radius: 12px;
+}
+
+.ace-unit--offline {
+    border-style: dashed;
+}
+
+.ace-unit--offline .ace-slot-grid {
+    opacity: 0.55;
+}
+
+.ace-unit-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-height: 24px;
+}
+
+.ace-unit-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.ace-unit-env {
+    display: inline-flex;
+    gap: 10px;
+    margin-left: auto;
+    font-size: 0.78rem;
+    opacity: 0.85;
+    white-space: nowrap;
+}
+
+.ace-unit-device {
+    overflow: hidden;
+    font-size: 0.72rem;
+    opacity: 0.6;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ace-slot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.ace-unit-dryer {
+    margin-top: 10px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(128, 128, 128, 0.26);
+}
+
+/* Wide unit: one row of four slots. */
+@container (min-width: 500px) {
+    .ace-slot-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 359px) {
+    .ace-slot-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+</style>

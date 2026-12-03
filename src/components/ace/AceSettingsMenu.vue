@@ -19,7 +19,7 @@
             <v-list-item>
                 <v-switch
                     :input-value="endlessSpool"
-                    label="Endless spool"
+                    label="Runout swap"
                     hide-details
                     class="mt-0"
                     :disabled="!klipperReadyForGui"
@@ -29,7 +29,7 @@
                 <v-select
                     :value="endlessMode"
                     :items="endlessModes"
-                    label="Abbina bobina per"
+                    label="Runout swap: abbina bobina per"
                     dense
                     outlined
                     hide-details
@@ -90,6 +90,9 @@
             </v-list-item>
             <v-list-item :disabled="!klipperReadyForGui" @click="aceSend('ACE_QUERY_SLOTS', 'ace_refresh')">
                 <v-list-item-title>Aggiorna slot</v-list-item-title>
+            </v-list-item>
+            <v-list-item v-if="aceRfidScanUnits.length" :disabled="!aceCanRfidScan" @click="aceScanAllRfid">
+                <v-list-item-title>Rileggi RFID in tutti gli slot</v-list-item-title>
             </v-list-item>
             <v-list-item
                 :disabled="!klipperReadyForGui || !aceEnabled"

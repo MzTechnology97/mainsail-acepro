@@ -33,7 +33,7 @@ export const aceUi = Vue.observable({
     library: { show: false, prefill: null as Partial<AceFilament> | null },
     cutterWizard: false,
     health: false,
-    confirm: { show: false, title: '', text: '', gcode: '' },
+    confirm: { show: false, title: '', text: '', gcode: '', loading: 'ace_command' },
 })
 
 @Component
@@ -237,8 +237,36 @@ export default class AceMixin extends Mixins(BaseMixin) {
         aceUi.library = { show: true, prefill }
     }
 
-    aceConfirm(title: string, text: string, gcode: string): void {
-        aceUi.confirm = { show: true, title, text, gcode }
+    aceConfirm(title: string, text: string, gcode: string, loading = 'ace_command'): void {
+        aceUi.confirm = { show: true, title, text, gcode, loading }
+    }
+
+    get aceCanUnload(): boolean {
+        return this.aceCanMove && this.aceCurrentTool >= 0
+    }
+
+    aceUnloadCurrent(): void {
+        this.aceConfirm(
+            'Scarica tool',
+            `Scaricare T${this.aceCurrentTool} riportandolo nell'ACE?`,
+            'ACE_CHANGE_TOOL TOOL=-1',
+            'ace_unload'
+        )
+    }
+
+    /** Units whose firmware reads RFID tags on demand (OpenACE scan jobs). */
+    get aceRfidScanUnits(): AceUnit[] {
+        return this.aceUnits.filter((unit) => !!unit.state.firmware_features?.fa_rfid_scan_jobs)
+    }
+
+    // The firmware refuses a scan it cannot do safely (e.g. a loaded slot on the shared path), so only these block it.
+    get aceCanRfidScan(): boolean {
+        return this.klipperReadyForGui && !this.printerIsPrinting
+    }
+
+    aceScanAllRfid(): void {
+        const gcode = this.aceRfidScanUnits.map((unit) => `ACE_SCAN_RFID INSTANCE=${unit.index} ALL=1`).join('\n')
+        if (gcode) this.aceSend(gcode, 'ace_rfid_scan')
     }
 
     aceSend(gcode: string, loading = 'ace_command'): void {

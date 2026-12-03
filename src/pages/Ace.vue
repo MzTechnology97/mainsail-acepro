@@ -50,7 +50,7 @@
                     </v-card-text>
                 </panel>
 
-                <panel :icon="mdiAllInclusive" title="Endless spool" card-class="ace-page-endless">
+                <panel :icon="mdiAllInclusive" title="Runout swap" card-class="ace-page-endless">
                     <v-card-text class="pt-3">
                         <v-chip small label :color="endlessOn ? 'success' : undefined" class="mb-2">
                             {{ endlessOn ? `Attivo · ${aceStateLabel(endlessMode)}` : 'Spento' }}

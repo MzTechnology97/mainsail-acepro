@@ -33,7 +33,7 @@
             :text="aceUi.confirm.text"
             action-button-text="Esegui"
             action-button-color="primary"
-            @action="aceSend(aceUi.confirm.gcode)" />
+            @action="aceSend(aceUi.confirm.gcode, aceUi.confirm.loading)" />
     </div>
 </template>
 
