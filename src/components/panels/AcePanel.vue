@@ -1,14 +1,14 @@
 <template>
     <panel v-if="showPanel" :icon="mdiTrayFull" title="ACE Pro" :collapsible="true" card-class="ace-panel">
         <template #buttons>
-            <v-btn icon tile title="Filament library" aria-label="Filament library" @click="aceOpenLibrary()">
+            <v-btn icon tile title="Libreria filamenti" aria-label="Libreria filamenti" @click="aceOpenLibrary()">
                 <v-icon>{{ mdiDatabase }}</v-icon>
             </v-btn>
             <v-btn
                 icon
                 tile
-                title="Refresh slots"
-                aria-label="Refresh slots"
+                title="Aggiorna slot"
+                aria-label="Aggiorna slot"
                 :disabled="!klipperReadyForGui || !aceEnabled"
                 :loading="loadings.includes('ace_refresh')"
                 @click="aceSend('ACE_QUERY_SLOTS', 'ace_refresh')">

@@ -3,7 +3,7 @@
         <div class="d-flex align-center mb-1">
             <span v-if="aceUnits.length > 1" class="text-h6 mr-2">ACE {{ unit.index + 1 }}</span>
             <v-chip small label :color="aceConnectionColor(unit)">
-                {{ unit.state.connection_state || 'no data' }}
+                {{ aceStateLabel(unit.state.connection_state) || 'nessun dato' }}
             </v-chip>
             <v-spacer />
             <span class="text-body-1">
@@ -51,7 +51,7 @@
                 <circle cx="66" :cy="34 + slot.index * 58" r="3.5" fill="rgba(0,0,0,0.6)" />
 
                 <text x="104" :y="28 + slot.index * 58" class="ace-rack__material">
-                    {{ aceSlotIsEmpty(slot) ? 'Empty' : aceSlotMaterial(slot) }}
+                    {{ aceSlotIsEmpty(slot) ? 'Vuoto' : aceSlotMaterial(slot) }}
                 </text>
                 <text x="104" :y="52 + slot.index * 58" class="ace-rack__small">{{ caption(slot) }}</text>
             </g>
@@ -65,6 +65,7 @@
 import { Component, Mixins, Prop } from 'vue-property-decorator'
 import { mdiThermometer } from '@mdi/js'
 import AceMixin from '@/components/mixins/ace'
+import { aceStateLabel } from '@/components/ace/aceLabels'
 import AceDryer from '@/components/ace/AceDryer.vue'
 import { ACE_SLOTS_PER_UNIT } from '@/plugins/aceHelpers'
 import { AceSlot, AceUnit } from '@/types/ace'
@@ -74,6 +75,7 @@ export default class AceRackUnit extends Mixins(AceMixin) {
     @Prop({ type: Object, required: true }) readonly unit!: AceUnit
 
     mdiThermometer = mdiThermometer
+    readonly aceStateLabel = aceStateLabel
     readonly rows = ACE_SLOTS_PER_UNIT
 
     get slots(): AceSlot[] {
@@ -81,15 +83,15 @@ export default class AceRackUnit extends Mixins(AceMixin) {
     }
 
     caption(slot: AceSlot): string {
-        if (slot.tool === this.aceCurrentTool) return 'loaded'
+        if (slot.tool === this.aceCurrentTool) return 'caricato'
         if (this.aceSlotIsEmpty(slot)) return '--'
-        const rfid = this.aceRfidNeedsApply(slot) ? 'RFID: library profile not applied' : ''
-        return [slot.temp ? `${slot.temp}°C` : '', slot.status, rfid].filter(Boolean).join(' · ')
+        const rfid = this.aceRfidUnknown(slot) ? 'tag RFID sconosciuto' : ''
+        return [slot.temp ? `${slot.temp}°C` : '', aceStateLabel(slot.status), rfid].filter(Boolean).join(' · ')
     }
 
     tooltip(slot: AceSlot): string {
-        const what = this.aceSlotIsEmpty(slot) ? 'empty' : this.aceSlotMaterial(slot)
-        return `T${slot.tool} · ${what} — click to edit or move`
+        const what = this.aceSlotIsEmpty(slot) ? 'vuoto' : this.aceSlotMaterial(slot)
+        return `T${slot.tool} · ${what} — clicca per modificare o spostare`
     }
 }
 </script>

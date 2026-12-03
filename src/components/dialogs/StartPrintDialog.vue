@@ -109,7 +109,7 @@ export default class StartPrintDialog extends Mixins(BaseMixin, AfcMixin) {
             try {
                 await this.$socket.emitAndWait('printer.gcode.script', { script: toolMap })
             } catch (e) {
-                this.$toast.error(`ACE spool mapping failed, print not started: ${(e as Error).message}`)
+                this.$toast.error(`Mappatura bobine ACE non riuscita, stampa non avviata: ${(e as Error).message}`)
                 return
             }
         }

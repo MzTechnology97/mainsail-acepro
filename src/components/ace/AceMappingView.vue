@@ -1,8 +1,8 @@
 <template>
     <div class="ace-map">
         <svg :viewBox="`0 0 560 ${height}`" class="ace-map__svg">
-            <text x="20" y="16" class="ace-map__head">In the file</text>
-            <text x="540" y="16" text-anchor="end" class="ace-map__head">On the ACE</text>
+            <text x="20" y="16" class="ace-map__head">Nel file</text>
+            <text x="540" y="16" text-anchor="end" class="ace-map__head">Sull'ACE</text>
 
             <!-- links first so the nodes sit on top -->
             <path
@@ -28,7 +28,7 @@
                 <rect x="8" :y="rowY(index) - 18" width="212" height="36" rx="8" class="ace-map__box" />
                 <circle cx="30" :cy="rowY(index)" r="10" :fill="row.color || '#888'" stroke="rgba(128,128,128,0.8)" />
                 <text x="48" :y="rowY(index) - 2" class="ace-map__label">
-                    T{{ row.tool }} · {{ row.type || 'Filament' }}
+                    T{{ row.tool }} · {{ row.type || 'Filamento' }}
                 </text>
                 <text x="48" :y="rowY(index) + 12" class="ace-map__small">{{ row.name || row.color }}</text>
             </g>
@@ -57,7 +57,7 @@
             </g>
         </svg>
         <div class="text-body-2">
-            Click a filament, then click the spool that should print it. Dotted lines need your attention.
+            Clicca un filamento, poi la bobina che deve stamparlo. Le linee tratteggiate richiedono attenzione.
         </div>
     </div>
 </template>

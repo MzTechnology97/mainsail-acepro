@@ -49,7 +49,7 @@
                         class="mr-1"
                         :disabled="!aceCanMove || selectedEmpty"
                         @click="aceSend(`T${selectedEntry.slot.tool}`, `ace_load_${selectedEntry.slot.tool}`)">
-                        Load
+                        Carica
                     </v-btn>
                     <v-btn
                         v-else
@@ -58,10 +58,10 @@
                         class="mr-1"
                         :disabled="!aceCanMove"
                         @click="aceSend('ACE_CHANGE_TOOL TOOL=-1', 'ace_unload')">
-                        Unload
+                        Scarica
                     </v-btn>
                     <v-btn small outlined @click="aceOpenSlot(selectedEntry.unit.index, selectedEntry.slot.index)">
-                        Edit
+                        Modifica
                     </v-btn>
                 </div>
             </div>
@@ -70,10 +70,10 @@
         <div class="mt-2">
             <v-btn small text @click="showDryers = !showDryers">
                 <v-icon x-small left>{{ mdiFan }}</v-icon>
-                Dryers
+                Essiccatori
                 <v-icon x-small right>{{ showDryers ? mdiChevronUp : mdiChevronDown }}</v-icon>
                 <v-chip v-if="dryingCount > 0" x-small label color="orange" class="ml-1">
-                    {{ dryingCount }} drying
+                    {{ dryingCount }} in essiccazione
                 </v-chip>
             </v-btn>
             <v-expand-transition>
@@ -94,6 +94,7 @@
 import { Component, Mixins } from 'vue-property-decorator'
 import { mdiChevronDown, mdiChevronUp, mdiFan } from '@mdi/js'
 import AceMixin from '@/components/mixins/ace'
+import { aceStateLabel } from '@/components/ace/aceLabels'
 import AceDryer from '@/components/ace/AceDryer.vue'
 import { aceDryerState } from '@/plugins/aceHelpers'
 import { AceSlot, AceUnit } from '@/types/ace'
@@ -121,7 +122,7 @@ export default class AceStrip extends Mixins(AceMixin) {
         const slot = this.selectedEntry?.slot
         if (!slot) return ''
         const temp = !this.selectedEmpty && slot.temp ? ` · ${slot.temp}°C` : ''
-        return `T${slot.tool} · ${this.selectedEmpty ? 'Empty' : this.aceSlotMaterial(slot)}${temp}`
+        return `T${slot.tool} · ${this.selectedEmpty ? 'Vuoto' : this.aceSlotMaterial(slot)}${temp}`
     }
 
     get dryingCount(): number {
@@ -132,7 +133,7 @@ export default class AceStrip extends Mixins(AceMixin) {
         const slot = this.selectedEntry?.slot
         if (!slot) return ''
         return [
-            slot.status,
+            aceStateLabel(slot.status),
             slot.brand,
             slot.custom_name && slot.custom_name !== slot.material ? slot.custom_name : undefined,
             this.aceSlotIsRfid(slot) ? 'RFID' : undefined,
@@ -154,7 +155,7 @@ export default class AceStrip extends Mixins(AceMixin) {
     }
 
     tooltip(slot: AceSlot): string {
-        if (this.aceSlotIsEmpty(slot)) return `T${slot.tool} · empty`
+        if (this.aceSlotIsEmpty(slot)) return `T${slot.tool} · vuoto`
         return `T${slot.tool} · ${this.aceSlotMaterial(slot)}${slot.temp ? ` · ${slot.temp}°C` : ''}`
     }
 }

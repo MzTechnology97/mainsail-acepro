@@ -1,26 +1,30 @@
 <template>
     <v-dialog v-model="showDialog" width="520" :fullscreen="isMobile">
-        <panel card-class="ace-cutter-dialog" :icon="mdiContentCut" title="Cutter calibration" :margin-bottom="false">
+        <panel
+            card-class="ace-cutter-dialog"
+            :icon="mdiContentCut"
+            title="Calibrazione taglierina"
+            :margin-bottom="false">
             <template #buttons>
-                <v-btn icon tile aria-label="Close" @click="showDialog = false">
+                <v-btn icon tile aria-label="Chiudi" @click="showDialog = false">
                     <v-icon>{{ mdiCloseThick }}</v-icon>
                 </v-btn>
             </template>
             <v-card-text>
                 <v-alert v-if="!macrosReady" dense text type="warning" class="text-body-2">
-                    The calibration macros are not loaded. Add
+                    Le macro di calibrazione non sono caricate. Aggiungi
                     <code>[include cut_calibrate.cfg]</code>
-                    to
+                    a
                     <code>printer.cfg</code>
-                    and restart Klipper.
+                    e riavvia Klipper.
                 </v-alert>
                 <v-alert v-else-if="printerIsPrinting" dense text type="info" class="text-body-2">
-                    Calibration is locked while a print is running.
+                    Calibrazione bloccata durante una stampa.
                 </v-alert>
 
                 <div class="text-body-2 mb-2">
-                    Push the cutter lever a little at a time and watch it. Stop when the blade is fully closed. Going
-                    past that point makes the X belt skip teeth.
+                    Spingi la leva della taglierina poco alla volta e osservala. Fermati quando la lama è del tutto
+                    chiusa. Andare oltre fa saltare i denti alla cinghia X.
                 </div>
 
                 <div class="ace-cutter rounded pa-3 mb-3">
@@ -32,11 +36,11 @@
                         <v-spacer />
                         <div class="text-right text-body-2">
                             <div>
-                                engage
+                                aggancio
                                 <b>{{ format(engageX) }}</b>
                             </div>
                             <div>
-                                limit
+                                limite
                                 <b>{{ format(fullX) }}</b>
                             </div>
                         </div>
@@ -48,46 +52,46 @@
                         class="mt-2"
                         :color="progress > 90 ? 'error' : 'primary'" />
                     <div class="d-flex text-body-2 mt-1">
-                        <span>lever untouched</span>
+                        <span>leva a riposo</span>
                         <v-spacer />
                         <span>cut_full_x</span>
                     </div>
                 </div>
 
                 <div class="d-flex flex-wrap ace-cutter-actions">
-                    <v-btn small color="primary" :disabled="!canRun" @click="aceSend('CUT_CAL_START')">1. Start</v-btn>
-                    <v-btn small outlined :disabled="!canRun" @click="aceSend('CUT_CAL_STEP')">2. Push 0.5 mm</v-btn>
+                    <v-btn small color="primary" :disabled="!canRun" @click="aceSend('CUT_CAL_START')">1. Avvia</v-btn>
+                    <v-btn small outlined :disabled="!canRun" @click="aceSend('CUT_CAL_STEP')">2. Spingi 0,5 mm</v-btn>
                     <v-btn small outlined :disabled="!canRun" @click="aceSend('CUT_CAL_STEP STEP=0.2')">
-                        Push 0.2 mm
+                        Spingi 0,2 mm
                     </v-btn>
-                    <v-btn small color="warning" :disabled="!canRun" @click="aceSend('CUT_CAL_END')">3. Back off</v-btn>
+                    <v-btn small color="warning" :disabled="!canRun" @click="aceSend('CUT_CAL_END')">3. Arretra</v-btn>
                 </div>
 
                 <v-divider class="my-3" />
 
-                <div class="text-subtitle-2 mb-1">Note the positions</div>
+                <div class="text-subtitle-2 mb-1">Annota le posizioni</div>
                 <div class="d-flex align-center flex-wrap">
                     <v-btn small outlined class="mr-2" :disabled="currentX === null" @click="touchX = currentX">
-                        Lever starts to move
+                        La leva inizia a muoversi
                     </v-btn>
                     <span class="text-body-2 mr-4">{{ format(touchX) }}</span>
                     <v-btn small outlined class="mr-2" :disabled="currentX === null" @click="bottomX = currentX">
-                        Fully pressed
+                        Premuta del tutto
                     </v-btn>
                     <span class="text-body-2">{{ format(bottomX) }}</span>
                 </div>
 
                 <div class="mt-3">
                     <v-btn small color="success" :disabled="!canRun || bottomX === null" @click="applyLimit">
-                        Use {{ format(bottomX) }} as cut_full_x
+                        Usa {{ format(bottomX) }} come cut_full_x
                     </v-btn>
                 </div>
                 <div class="text-body-2 mt-1">
-                    This applies until Klipper restarts. To keep it, set
+                    Vale fino al riavvio di Klipper. Per mantenerlo, imposta
                     <code>variable_cut_full_x</code>
                     in
                     <code>acepro_macros.cfg</code>
-                    to the same value.
+                    allo stesso valore.
                 </div>
             </v-card-text>
         </panel>

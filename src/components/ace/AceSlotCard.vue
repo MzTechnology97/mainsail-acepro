@@ -26,30 +26,20 @@
 
         <div class="text-subtitle-1 font-weight-bold text-truncate px-1">
             {{ empty ? '---' : material }}
-            <v-icon v-if="rfid" small title="Read from RFID tag">{{ mdiNfcVariant }}</v-icon>
+            <v-icon v-if="rfid" small title="Letto dal tag RFID">{{ mdiNfcVariant }}</v-icon>
         </div>
         <div class="text-body-2">{{ empty || !slotState.temp ? '--' : `${slotState.temp}°C` }}</div>
         <div v-if="rfid && slotState.sku" class="text-caption text--secondary text-truncate px-1">
             {{ [slotState.brand, slotState.sku].filter(Boolean).join(' ') }}
         </div>
-        <div v-if="needsApply || unknownTag" class="mt-1">
+        <div v-if="unknownTag" class="mt-1">
             <v-btn
-                v-if="needsApply"
-                x-small
-                color="primary"
-                :title="`Apply library profile: ${aceProfileLabel(profile)}`"
-                @click.stop="aceApplyProfile(slotState, profile)">
-                <v-icon x-small left>{{ mdiCheck }}</v-icon>
-                Apply
-            </v-btn>
-            <v-btn
-                v-else
                 x-small
                 outlined
-                title="Unknown RFID tag: add it to the filament library"
+                title="Tag RFID sconosciuto: aggiungilo alla libreria filamenti"
                 @click.stop="aceAddTagToLibrary(slotState)">
                 <v-icon x-small left>{{ mdiPlus }}</v-icon>
-                Library
+                Libreria
             </v-btn>
         </div>
     </div>
@@ -57,9 +47,10 @@
 
 <script lang="ts">
 import { Component, Mixins, Prop } from 'vue-property-decorator'
-import { mdiCheck, mdiNfcVariant, mdiPlus } from '@mdi/js'
+import { mdiNfcVariant, mdiPlus } from '@mdi/js'
 import AceMixin from '@/components/mixins/ace'
-import { AceFilament, AceSlot } from '@/types/ace'
+import { aceStateLabel } from '@/components/ace/aceLabels'
+import { AceSlot } from '@/types/ace'
 
 @Component
 export default class AceSlotCard extends Mixins(AceMixin) {
@@ -67,7 +58,6 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     @Prop({ type: Number, required: true }) readonly unitIndex!: number
     @Prop({ type: Boolean, default: false }) readonly feeding!: boolean
 
-    mdiCheck = mdiCheck
     mdiNfcVariant = mdiNfcVariant
     mdiPlus = mdiPlus
 
@@ -95,22 +85,14 @@ export default class AceSlotCard extends Mixins(AceMixin) {
         return this.aceSlotIsRfid(this.slotState)
     }
 
-    get profile(): AceFilament | null {
-        return this.aceRfidProfile(this.slotState)
-    }
-
-    get needsApply(): boolean {
-        return this.aceRfidNeedsApply(this.slotState)
-    }
-
     get unknownTag(): boolean {
         return this.aceRfidUnknown(this.slotState)
     }
 
     get statusLabel(): string {
-        if (this.active) return 'loaded'
-        if (this.feeding) return 'feeding'
-        return this.slotState.status || 'unknown'
+        if (this.active) return 'caricato'
+        if (this.feeding) return 'in alimentazione'
+        return aceStateLabel(this.slotState.status) || 'sconosciuto'
     }
 
     get statusClass(): string {
@@ -122,7 +104,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
 
     get tooltip(): string {
         const parts = [`T${this.slotState.tool}`, this.material, this.slotState.brand, this.slotState.sku]
-        return `${parts.filter(Boolean).join(' · ')} — click to edit or move`
+        return `${parts.filter(Boolean).join(' · ')} — clicca per modificare o spostare`
     }
 
     open(): void {

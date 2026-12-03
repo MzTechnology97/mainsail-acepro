@@ -2,6 +2,7 @@ import {
     AceDryerStatus,
     AceDryPreset,
     AceFilament,
+    AceLegacyFilament,
     AceSlot,
     AceSlotTarget,
     AceSourceRow,
@@ -92,9 +93,19 @@ export function aceParamValue(value: string | undefined): string {
         .replace(/_+/g, '_')
 }
 
-/** Klipper ends a line at ";" and a quoted value at '"', so neither can be sent. */
-function aceQuotedValue(value: string): string {
-    return `"${value.replace(/[";\r\n]/g, '')}"`
+/**
+ * Klipper cuts a command at an unquoted '#', '*' or ';' and splits the rest with shlex, so user text
+ * loses those, double quotes, backslashes and line breaks.
+ */
+export function aceCleanText(value: unknown): string {
+    return String(value ?? '')
+        .replace(/["\\;#*\r\n]/g, '')
+        .trim()
+}
+
+/** A G-code parameter value in double quotes, safe for spaces. */
+export function aceQuote(value: unknown): string {
+    return `"${aceCleanText(value)}"`
 }
 
 export function aceSetSlotCommand(
@@ -102,11 +113,11 @@ export function aceSetSlotCommand(
     entry: { material: string; color: string; temp: number; preset?: string }
 ): string {
     const temp = Math.round(Number(entry.temp))
-    if (!Number.isFinite(temp) || temp < 1 || temp > 300) throw new Error('Temperature must be 1-300 °C')
-    const material = aceParamValue(entry.material)
-    if (!material) throw new Error('Material is required')
+    if (!Number.isFinite(temp) || temp < 1 || temp > 300) throw new Error('La temperatura deve essere 1-300 °C')
+    const material = aceCleanText(aceParamValue(entry.material))
+    if (!material) throw new Error('Il materiale è obbligatorio')
     let cmd = `ACE_SET_SLOT T=${tool} MATERIAL="${material}" COLOR="${aceHexToRgbParam(entry.color)}" TEMP=${temp}`
-    const preset = (entry.preset ?? '').trim().replace(/["\\;]/g, '')
+    const preset = aceCleanText(entry.preset)
     if (preset) cmd += ` FILAMENT_SETTINGS_ID="${preset}"`
     return cmd
 }
@@ -136,7 +147,7 @@ export function aceSlotColor(slot: Pick<AceSlot, 'status' | 'color'>): string {
 }
 
 export function aceSlotMaterial(slot: Pick<AceSlot, 'status' | 'material' | 'custom_name'>): string {
-    return slot.custom_name || slot.material || (aceSlotIsEmpty(slot) ? '' : 'Unknown')
+    return slot.custom_name || slot.material || (aceSlotIsEmpty(slot) ? '' : 'Sconosciuto')
 }
 
 /** Slot statuses that mean the ACE is moving filament in that slot. */
@@ -217,32 +228,190 @@ export function aceNormalizeSku(sku: string | undefined): string {
     return (sku ?? '').trim().toUpperCase()
 }
 
-/** Library profile that claims the RFID SKU of a slot. */
-export function aceFindBySku(library: AceFilament[], sku: string | undefined): AceFilament | null {
+/** True for the read-only profiles of the driver's catalog. */
+export function aceIsSystem(filament: Pick<AceFilament, 'source'>): boolean {
+    return filament.source === 'system'
+}
+
+/** Where a library profile comes from, as shown on badges and in profile lists. */
+export function aceFilamentSource(filament: Pick<AceFilament, 'source'>): { text: string; title: string } {
+    if (filament.source === 'system') return { text: 'Sistema', title: 'Catalogo di sistema, sola lettura' }
+    if (filament.source === 'import') return { text: 'Importato', title: 'Importato da un altro database' }
+    if (filament.source === 'rfid') {
+        return { text: 'Da tag RFID', title: 'Registrato automaticamente alla lettura del tag' }
+    }
+    return { text: 'Personalizzato', title: 'Creato nella libreria' }
+}
+
+/** Custom profiles first, then the system catalog, each by brand and name. */
+export function aceSortFilaments(filaments: AceFilament[]): AceFilament[] {
+    return [...filaments].sort((a, b) => {
+        if (aceIsSystem(a) !== aceIsSystem(b)) return aceIsSystem(a) ? 1 : -1
+        const brand = (a.brand ?? '').localeCompare(b.brand ?? '')
+        return brand || (a.name || a.id).localeCompare(b.name || b.id)
+    })
+}
+
+/**
+ * Library profile for a tag SKU, as the driver picks it: exact match on ID, RFID codes or aliases
+ * (user profiles before system ones), else the series before the first '-' on RFID codes ("A00-K1" -> "A00").
+ */
+export function aceProfileForSku(filaments: AceFilament[], sku: string | undefined): AceFilament | null {
     const key = aceNormalizeSku(sku)
     if (!key) return null
-    return library.find((f) => (f.rfidSkus ?? []).some((s) => aceNormalizeSku(s) === key)) ?? null
+    const ordered = [...filaments.filter((f) => !aceIsSystem(f)), ...filaments.filter(aceIsSystem)]
+    const has = (list: string[] | undefined, code: string) => (list ?? []).some((c) => aceNormalizeSku(c) === code)
+    const exact = ordered.find((f) => aceNormalizeSku(f.id) === key || has(f.rfid_codes, key) || has(f.aliases, key))
+    if (exact) return exact
+    const series = key.split('-')[0]
+    return series && series !== key ? (ordered.find((f) => has(f.rfid_codes, series)) ?? null) : null
 }
 
-/** True when the slot does not already hold what the profile would set. */
-export function aceSlotDiffersFrom(slot: AceSlot, profile: AceFilament): boolean {
-    return (
-        aceParamValue(slot.material) !== aceParamValue(profile.material) ||
-        Number(slot.temp) !== Number(profile.temp) ||
-        aceRgbToHex(slot.color) !== (profile.color ?? '').toUpperCase() ||
-        (slot.custom_name ?? '') !== (profile.preset ?? '')
-    )
+// The IDs of new profiles stay within characters that need no quoting in G-code.
+const FILAMENT_ID_RE = /^[A-Z0-9_.+-]{1,64}$/
+
+export function aceNormalizeFilamentId(value: unknown): string {
+    return String(value ?? '')
+        .trim()
+        .toUpperCase()
 }
 
-export function aceFilamentLabel(f: Pick<AceFilament, 'brand' | 'name' | 'material'>): string {
-    return [f.brand, f.name || f.material].filter((s) => (s ?? '').trim()).join(' ')
+export function aceFilamentIdValid(value: unknown): boolean {
+    return FILAMENT_ID_RE.test(aceNormalizeFilamentId(value))
 }
 
-export function aceNewFilamentId(library: AceFilament[]): string {
-    let n = library.length + 1
-    const ids = new Set(library.map((f) => f.id))
-    while (ids.has(`f${n}`)) n++
-    return `f${n}`
+/** First free user ID: U0001, U0002, ... */
+export function aceSuggestFilamentId(usedIds: Iterable<string>): string {
+    const used = new Set([...usedIds].map(aceNormalizeFilamentId))
+    for (let n = 1; n <= 9999; n++) {
+        const id = `U${String(n).padStart(4, '0')}`
+        if (!used.has(id)) return id
+    }
+    return `U${Date.now()}`
+}
+
+export function aceValidNumber(value: unknown): boolean {
+    return value !== null && value !== '' && value !== undefined && Number.isFinite(Number(value))
+}
+
+/** Fields of ACE_FILAMENT_SET: undefined leaves a field as it is, null or '' clears it. */
+export interface AceFilamentFields {
+    material?: string
+    color?: string // #RRGGBB, '' clears it
+    brand?: string
+    name?: string
+    target_temp?: number | null
+    min_temp?: number | null
+    max_temp?: number | null
+    bed_temp?: number | null
+    pressure_advance?: number | null
+    max_flow?: number | null
+    nominal_length_m?: number | null
+    rfid_codes?: string[]
+    aliases?: string[]
+    spoolman_id?: number | null
+    orca_id?: string
+}
+
+function numberParam(value: unknown, digits: number): string {
+    return aceValidNumber(value) ? String(Number(Number(value).toFixed(digits))) : ''
+}
+
+/** "A00,A01-K1": upper case, without separators the driver would split on. */
+function codeList(values: string[]): string {
+    const codes = values.map((v) => aceNormalizeSku(aceCleanText(v)).replace(/[\s,=']+/g, '')).filter(Boolean)
+    return [...new Set(codes)].join(',')
+}
+
+/** ACE_FILAMENT_SET for a user profile; only the given fields change. */
+export function aceFilamentSetCommand(id: string, fields: AceFilamentFields): string {
+    const key = aceNormalizeFilamentId(id)
+    if (!aceFilamentIdValid(key)) throw new Error('ID non valido: solo lettere, cifre e . _ + - (max 64)')
+    const parts = [`ACE_FILAMENT_SET ID=${key}`]
+    const text = (name: string, value: string | undefined) => {
+        if (value !== undefined) parts.push(`${name}=${aceQuote(value)}`)
+    }
+    const num = (name: string, value: number | null | undefined, digits: number) => {
+        if (value !== undefined) parts.push(`${name}=${numberParam(value, digits)}`)
+    }
+    text('MATERIAL', fields.material)
+    if (fields.color !== undefined) {
+        const hex = /^#?([0-9a-f]{6})$/i.exec((fields.color ?? '').trim())
+        parts.push(`COLOR=${hex ? hex[1].toUpperCase() : ''}`)
+    }
+    text('BRAND', fields.brand)
+    text('NAME', fields.name)
+    num('TEMP', fields.target_temp, 0)
+    num('MIN_TEMP', fields.min_temp, 0)
+    num('MAX_TEMP', fields.max_temp, 0)
+    num('BED_TEMP', fields.bed_temp, 0)
+    num('PA', fields.pressure_advance, 4)
+    num('MAX_FLOW', fields.max_flow, 2)
+    num('LENGTH', fields.nominal_length_m, 1)
+    if (fields.rfid_codes !== undefined) parts.push(`RFID_CODES=${aceQuote(codeList(fields.rfid_codes))}`)
+    if (fields.aliases !== undefined) parts.push(`ALIASES=${aceQuote(codeList(fields.aliases))}`)
+    num('SPOOLMAN_ID', fields.spoolman_id, 0)
+    text('ORCA_ID', fields.orca_id)
+    parts.push('SOURCE=user')
+    return parts.join(' ')
+}
+
+export function aceFilamentDeleteCommand(id: string): string {
+    return `ACE_FILAMENT_DELETE ID=${aceQuote(aceNormalizeFilamentId(id))}`
+}
+
+/** ACE_SLOT_ASSIGN: a library profile on a slot, with the colour of this spool and optionally its tag. */
+export function aceSlotAssignCommand(tool: number, id: string, color?: string, linkTag = false): string {
+    let cmd = `ACE_SLOT_ASSIGN T=${tool} ID=${aceQuote(aceNormalizeFilamentId(id))}`
+    const hex = /^#?([0-9a-f]{6})$/i.exec((color ?? '').trim())
+    if (hex) cmd += ` COLOR=${hex[1].toUpperCase()}`
+    if (linkTag) cmd += ' LINK_TAG=1'
+    return cmd
+}
+
+function plausibleNozzle(value: unknown): number | null {
+    const temp = Number(value)
+    return aceValidNumber(value) && temp >= 150 && temp <= 350 ? Math.round(temp) : null
+}
+
+/** A new profile prefilled from an unknown RFID tag (the ACE decodes some tag temperatures wrongly). */
+export function aceTagPrefill(slot: AceSlot): Partial<AceFilament> {
+    const known = !!slot.material && !['UNKNOWN', 'SCONOSCIUTO'].includes(slot.material.toUpperCase())
+    return {
+        brand: slot.brand ?? '',
+        name: slot.name ?? '',
+        material: known ? slot.material : 'PLA',
+        color: aceRgbToHex(slot.color),
+        rfid_codes: slot.sku ? [aceNormalizeSku(slot.sku)] : [],
+        target_temp: plausibleNozzle(slot.temp),
+        min_temp: plausibleNozzle(slot.extruder_temp?.min),
+        max_temp: plausibleNozzle(slot.extruder_temp?.max),
+    }
+}
+
+/** ACE_FILAMENT_SET for each profile of the old Mainsail library, under new U#### IDs. */
+export function aceMigrationCommands(legacy: AceLegacyFilament[], usedIds: string[]): string[] {
+    const used = [...usedIds]
+    const optional = (value: unknown) => (aceValidNumber(value) ? Number(value) : undefined)
+    return legacy
+        .filter((f) => (f?.material ?? '').trim())
+        .map((f) => {
+            const id = aceSuggestFilamentId(used)
+            used.push(id)
+            return aceFilamentSetCommand(id, {
+                material: f.material,
+                color: f.color,
+                brand: f.brand ?? '',
+                name: f.name || f.material,
+                target_temp: optional(f.temp),
+                min_temp: optional(f.minTemp),
+                max_temp: optional(f.maxTemp),
+                pressure_advance: optional(f.pressureAdvance),
+                max_flow: optional(f.maxFlow),
+                nominal_length_m: optional(f.nominalLengthM),
+                rfid_codes: f.rfidSkus ?? [],
+            })
+        })
 }
 
 /** Moonraker reports filament_type / filament_name as "PLA;PETG" strings, some slicers as arrays. */
@@ -292,8 +461,8 @@ function materialKey(value: string | undefined): string {
         .trim()
         .toUpperCase()
         .replace(/[\s_-]+/g, '')
-    // the panel shows "Unknown" for a slot without material: as good as empty
-    return key === 'UNKNOWN' ? '' : key
+    // the panel shows "Sconosciuto" for a slot without material: as good as empty
+    return key === 'UNKNOWN' || key === 'SCONOSCIUTO' ? '' : key
 }
 
 function materialFamily(value: string | undefined): string {
@@ -443,17 +612,17 @@ export function aceRowQuality(
     slots: AceSlotTarget[]
 ): { kind: AceRowQualityKind; text: string } {
     const slot = slots.find((s) => s.tool === mapping[row.tool])
-    if (!slot || slot.disabled) return { kind: 'none', text: 'Not mapped' }
+    if (!slot || slot.disabled) return { kind: 'none', text: 'Non mappato' }
     if (aceMaterialCost(row.type, slot.type) === null) {
         if (aceIsMaterialVariant(row.type, slot.type)) {
-            return { kind: 'other', text: `Material variant: ${row.type} on ${slot.type}` }
+            return { kind: 'other', text: `Variante di materiale: ${row.type} su ${slot.type}` }
         }
-        return { kind: 'other', text: `Different material (${slot.type || 'not set'})` }
+        return { kind: 'other', text: `Materiale diverso (${slot.type || 'non impostato'})` }
     }
     if (row.color && aceColorCost(row.color, slot.color) !== null) {
-        return { kind: 'exact', text: 'Same material and colour' }
+        return { kind: 'exact', text: 'Stesso materiale e colore' }
     }
-    return { kind: 'material', text: 'Same material' }
+    return { kind: 'material', text: 'Stesso materiale' }
 }
 
 export function aceRowWarnings(
@@ -463,18 +632,18 @@ export function aceRowWarnings(
     slots: AceSlotTarget[]
 ): string[] {
     const target = mapping[row.tool]
-    if (target === undefined) return [`Not mapped: prints on T${row.tool} as sliced.`]
+    if (target === undefined) return [`Non mappato: stampa su T${row.tool} come nel file.`]
     const slot = slots.find((s) => s.tool === target)
-    if (!slot || slot.disabled) return ['This slot is empty.']
+    if (!slot || slot.disabled) return ['Questo slot è vuoto.']
 
     const warnings: string[] = []
     const quality = aceRowQuality(row, mapping, slots)
     if (quality.kind === 'other') warnings.push(`${quality.text}.`)
     if (row.color && aceColorCost(row.color, slot.color) === null) {
-        warnings.push('Color differs from the sliced color.')
+        warnings.push('Il colore è diverso da quello del file.')
     }
     const shared = rows.filter((other) => other.tool !== row.tool && mapping[other.tool] === target)
-    if (shared.length > 0) warnings.push(`Same spool as ${shared.map((o) => `T${o.tool}`).join(', ')}.`)
+    if (shared.length > 0) warnings.push(`Stessa bobina di ${shared.map((o) => `T${o.tool}`).join(', ')}.`)
     return warnings
 }
 
@@ -491,7 +660,7 @@ export function aceMapString(mapping: AceToolMapping): string {
  * override the choice made here. FILE= is the path relative to the gcodes root.
  */
 export function aceToolMapCommand(mapping: AceToolMapping, filename: string): string {
-    return `ACE_SET_TOOL_MAP MAP=${aceMapString(mapping)} FILE=${aceQuotedValue(filename.replace(/^\/+/, ''))}`
+    return `ACE_SET_TOOL_MAP MAP=${aceMapString(mapping)} FILE=${aceQuote(filename.replace(/^\/+/, ''))}`
 }
 
 export function aceIsValidMapping(rows: AceSourceRow[], mapping: AceToolMapping, slots: AceSlotTarget[]): boolean {

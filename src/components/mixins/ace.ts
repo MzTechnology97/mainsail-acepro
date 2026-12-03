@@ -14,16 +14,14 @@ import {
     AceUnit,
 } from '@/types/ace'
 import {
-    aceFilamentLabel,
-    aceFindBySku,
     aceNormalizeSlots,
-    aceRgbToHex,
-    aceSetSlotCommand,
+    aceProfileForSku,
     aceSlotColor,
-    aceSlotDiffersFrom,
     aceSlotIsEmpty,
     aceSlotIsRfid,
     aceSlotMaterial,
+    aceSortFilaments,
+    aceTagPrefill,
 } from '@/plugins/aceHelpers'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -81,7 +79,7 @@ export default class AceMixin extends Mixins(BaseMixin) {
             const temp = slot.temp && !empty ? ` · ${slot.temp}°C` : ''
             return {
                 tool: slot.tool,
-                text: `T${slot.tool} · ${empty ? 'empty' : material}${temp}${many ? ` (ACE ${unit.index + 1})` : ''}`,
+                text: `T${slot.tool} · ${empty ? 'vuoto' : material}${temp}${many ? ` (ACE ${unit.index + 1})` : ''}`,
                 color: aceSlotColor(slot),
                 type: empty ? '' : slot.material || material,
                 disabled: empty,
@@ -132,8 +130,10 @@ export default class AceMixin extends Mixins(BaseMixin) {
             .join(', ')
     }
 
+    /** The driver's filament library (system catalog and user profiles), custom profiles first. */
     get aceLibrary(): AceFilament[] {
-        return this.$store.state.gui.ace?.filaments ?? []
+        const filaments = this.aceManager?.filaments
+        return isObject(filaments) ? aceSortFilaments(Object.values(filaments)) : []
     }
 
     get aceLayout(): AceLayout {
@@ -215,37 +215,18 @@ export default class AceMixin extends Mixins(BaseMixin) {
         return aceSlotMaterial(slot)
     }
 
+    /** Library profile the driver applies for the slot's tag (same SKU matching as the driver). */
     aceRfidProfile(slot: AceSlot): AceFilament | null {
-        return aceSlotIsRfid(slot) ? aceFindBySku(this.aceLibrary, slot.sku) : null
-    }
-
-    aceRfidNeedsApply(slot: AceSlot): boolean {
-        const profile = this.aceRfidProfile(slot)
-        return profile !== null && aceSlotDiffersFrom(slot, profile)
+        return aceSlotIsRfid(slot) ? aceProfileForSku(this.aceLibrary, slot.sku) : null
     }
 
     aceRfidUnknown(slot: AceSlot): boolean {
         return aceSlotIsRfid(slot) && !!slot.sku && this.aceRfidProfile(slot) === null
     }
 
-    aceProfileLabel(profile: AceFilament | null): string {
-        return profile ? aceFilamentLabel(profile) || profile.material : ''
-    }
-
-    aceApplyProfile(slot: AceSlot, profile: AceFilament | null): void {
-        if (!profile) return
-        this.aceSend(aceSetSlotCommand(slot.tool, profile), `ace_slot_${slot.tool}`)
-    }
-
+    /** Opens the library on a new profile prefilled from the tag. */
     aceAddTagToLibrary(slot: AceSlot): void {
-        const known = !!slot.material && slot.material !== 'Unknown'
-        this.aceOpenLibrary({
-            brand: slot.brand ?? '',
-            material: known ? slot.material : 'PLA',
-            name: known ? slot.material : '',
-            color: aceRgbToHex(slot.color),
-            rfidSkus: slot.sku ? [slot.sku] : [],
-        })
+        this.aceOpenLibrary(aceTagPrefill(slot))
     }
 
     aceOpenSlot(unit: number, slot: number): void {

@@ -2,7 +2,7 @@
     <v-alert v-if="aceToolchangeActive" dense text color="primary" class="mb-3">
         <div class="d-flex align-center flex-wrap">
             <v-icon small left color="primary">{{ mdiSwapHorizontal }}</v-icon>
-            <span class="font-weight-bold mr-2">Tool change</span>
+            <span class="font-weight-bold mr-2">Cambio tool</span>
             <v-chip small label class="mr-2">{{ fromLabel }}</v-chip>
             <v-icon small>{{ mdiChevronRight }}</v-icon>
             <v-chip small label color="primary" class="ml-2">{{ toLabel }}</v-chip>
@@ -58,26 +58,26 @@ export default class AceProgress extends Mixins(AceMixin) {
     get steps(): AceStep[] {
         const reported = this.aceManager?.toolchange_steps
         const ids = Array.isArray(reported) && reported.length ? reported : ['heat', 'cut', 'retract']
-        const from = this.aceCurrentTool >= 0 ? `T${this.aceCurrentTool}` : 'filament'
-        const to = this.target >= 0 ? `T${this.target}` : 'filament'
+        const from = this.aceCurrentTool >= 0 ? `T${this.aceCurrentTool}` : 'filamento'
+        const to = this.target >= 0 ? `T${this.target}` : 'filamento'
         const names: Record<string, [string, string]> = {
-            heat: ['Heat', 'Heating the nozzle'],
-            cut: ['Cut', 'Cutting the filament'],
-            retract: ['Retract', `Retracting ${from} into the ACE`],
-            load: ['Load', `Loading ${to}`],
-            purge: ['Purge', 'Purging the new filament'],
-            wipe: ['Wipe', 'Wiping the nozzle'],
+            heat: ['Riscalda', "Riscaldamento dell'ugello"],
+            cut: ['Taglio', 'Taglio del filamento'],
+            retract: ['Ritrai', `Ritrazione di ${from} nell'ACE`],
+            load: ['Carica', `Caricamento di ${to}`],
+            purge: ['Spurgo', 'Spurgo del nuovo filamento'],
+            wipe: ['Pulizia', "Pulizia dell'ugello"],
         }
 
         return ids.map((id) => ({ id, label: names[id]?.[0] ?? id, long: names[id]?.[1] ?? id }))
     }
 
     get fromLabel(): string {
-        return this.aceCurrentTool >= 0 ? `T${this.aceCurrentTool}` : 'empty'
+        return this.aceCurrentTool >= 0 ? `T${this.aceCurrentTool}` : 'vuoto'
     }
 
     get toLabel(): string {
-        return this.target >= 0 ? `T${this.target}` : 'unload'
+        return this.target >= 0 ? `T${this.target}` : 'scarica'
     }
 
     get stageIndex(): number {

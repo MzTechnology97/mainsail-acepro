@@ -6,7 +6,7 @@
             v-model="aceUi.slot.show"
             :unit-index="aceUi.slot.unit"
             :slot-index="aceUi.slot.slot" />
-        <ace-filament-library-dialog
+        <ace-filament-manager-dialog
             v-if="aceUi.library.show"
             v-model="aceUi.library.show"
             :prefill="aceUi.library.prefill" />
@@ -15,10 +15,10 @@
             <panel
                 card-class="ace-health-dialog"
                 :icon="mdiHeartPulse"
-                title="ACE health and counters"
+                title="Stato e contatori ACE"
                 :margin-bottom="false">
                 <template #buttons>
-                    <v-btn icon tile aria-label="Close" @click="aceUi.health = false">
+                    <v-btn icon tile aria-label="Chiudi" @click="aceUi.health = false">
                         <v-icon>{{ mdiCloseThick }}</v-icon>
                     </v-btn>
                 </template>
@@ -31,7 +31,7 @@
             v-model="aceUi.confirm.show"
             :title="aceUi.confirm.title"
             :text="aceUi.confirm.text"
-            action-button-text="Run"
+            action-button-text="Esegui"
             action-button-color="primary"
             @action="aceSend(aceUi.confirm.gcode)" />
     </div>
@@ -44,7 +44,7 @@ import AceMixin, { aceUi } from '@/components/mixins/ace'
 import Panel from '@/components/ui/Panel.vue'
 import AceHealth from '@/components/ace/AceHealth.vue'
 import AceSlotDialog from '@/components/dialogs/AceSlotDialog.vue'
-import AceFilamentLibraryDialog from '@/components/dialogs/AceFilamentLibraryDialog.vue'
+import AceFilamentManagerDialog from '@/components/dialogs/AceFilamentManagerDialog.vue'
 import AceCutterWizardDialog from '@/components/dialogs/AceCutterWizardDialog.vue'
 import ConfirmationDialog from '@/components/dialogs/ConfirmationDialog.vue'
 
@@ -54,7 +54,7 @@ import ConfirmationDialog from '@/components/dialogs/ConfirmationDialog.vue'
         Panel,
         AceHealth,
         AceSlotDialog,
-        AceFilamentLibraryDialog,
+        AceFilamentManagerDialog,
         AceCutterWizardDialog,
         ConfirmationDialog,
     },

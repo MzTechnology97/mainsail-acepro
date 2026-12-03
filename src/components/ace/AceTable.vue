@@ -4,9 +4,9 @@
             <tr>
                 <th class="text-left">Tool</th>
                 <th />
-                <th class="text-left">Material</th>
+                <th class="text-left">Materiale</th>
                 <th class="text-left">Temp</th>
-                <th class="text-left">Status</th>
+                <th class="text-left">Stato</th>
                 <th />
             </tr>
         </thead>
@@ -17,7 +17,7 @@
                         <div class="d-flex align-center flex-wrap py-1">
                             <span class="font-weight-bold mr-2">ACE {{ unit.index + 1 }}</span>
                             <v-chip x-small label :color="aceConnectionColor(unit)" class="mr-2">
-                                {{ unit.state.connection_state || 'no data' }}
+                                {{ aceStateLabel(unit.state.connection_state) || 'nessun dato' }}
                             </v-chip>
                             <span class="text-body-2">{{ unit.state.temp ? `${unit.state.temp}°C` : '' }}</span>
                             <v-spacer />
@@ -38,7 +38,7 @@
                     </td>
                     <td>
                         {{ aceSlotIsEmpty(slot) ? '---' : aceSlotMaterial(slot) }}
-                        <v-icon v-if="aceSlotIsRfid(slot)" x-small title="Read from RFID tag">
+                        <v-icon v-if="aceSlotIsRfid(slot)" x-small title="Letto dal tag RFID">
                             {{ mdiNfcVariant }}
                         </v-icon>
                     </td>
@@ -46,21 +46,12 @@
                     <td :class="statusClass(slot)">{{ statusLabel(slot, unit.state.feed_assist_slot) }}</td>
                     <td class="text-right text-no-wrap">
                         <v-btn
-                            v-if="aceRfidNeedsApply(slot)"
+                            v-if="aceRfidUnknown(slot)"
                             x-small
                             text
-                            color="primary"
-                            :title="`Apply library profile: ${aceProfileLabel(aceRfidProfile(slot))}`"
-                            @click="aceApplyProfile(slot, aceRfidProfile(slot))">
-                            Apply
-                        </v-btn>
-                        <v-btn
-                            v-else-if="aceRfidUnknown(slot)"
-                            x-small
-                            text
-                            title="Unknown RFID tag: add it to the filament library"
+                            title="Tag RFID sconosciuto: aggiungilo alla libreria filamenti"
                             @click="aceAddTagToLibrary(slot)">
-                            + Library
+                            + Libreria
                         </v-btn>
                         <v-btn
                             v-if="slot.tool !== aceCurrentTool"
@@ -69,7 +60,7 @@
                             text
                             :disabled="!aceCanMove || aceSlotIsEmpty(slot)"
                             @click="aceSend(`T${slot.tool}`, `ace_load_${slot.tool}`)">
-                            Load
+                            Carica
                         </v-btn>
                         <v-btn
                             v-else
@@ -78,9 +69,9 @@
                             text
                             :disabled="!aceCanMove"
                             @click="aceSend('ACE_CHANGE_TOOL TOOL=-1', 'ace_unload')">
-                            Unload
+                            Scarica
                         </v-btn>
-                        <v-btn small text @click="aceOpenSlot(unit.index, slot.index)">Edit</v-btn>
+                        <v-btn small text @click="aceOpenSlot(unit.index, slot.index)">Modifica</v-btn>
                     </td>
                 </tr>
             </template>
@@ -92,17 +83,19 @@
 import { Component, Mixins } from 'vue-property-decorator'
 import { mdiNfcVariant } from '@mdi/js'
 import AceMixin from '@/components/mixins/ace'
+import { aceStateLabel } from '@/components/ace/aceLabels'
 import AceDryer from '@/components/ace/AceDryer.vue'
 import { AceSlot } from '@/types/ace'
 
 @Component({ components: { AceDryer } })
 export default class AceTable extends Mixins(AceMixin) {
     mdiNfcVariant = mdiNfcVariant
+    readonly aceStateLabel = aceStateLabel
 
     statusLabel(slot: AceSlot, feedSlot: number | undefined): string {
-        if (slot.tool === this.aceCurrentTool) return 'loaded'
-        if (feedSlot === slot.index) return 'feeding'
-        return slot.status || 'unknown'
+        if (slot.tool === this.aceCurrentTool) return 'caricato'
+        if (feedSlot === slot.index) return 'in alimentazione'
+        return aceStateLabel(slot.status) || 'sconosciuto'
     }
 
     statusClass(slot: AceSlot): string {

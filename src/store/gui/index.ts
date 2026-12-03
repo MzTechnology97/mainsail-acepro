@@ -160,6 +160,9 @@ export const getDefaultState = (): GuiState => {
         },
         ace: {
             filaments: [],
+            filamentsMigrated: false,
+            customBrands: [],
+            customOrcaPresets: [],
             layout: 'grid',
             mapPresets: [],
             fileMappings: {},

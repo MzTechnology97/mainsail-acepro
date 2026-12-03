@@ -19,9 +19,17 @@ export interface AceSlot {
     temp?: number
     rfid?: boolean | number
     park_state?: string
-    custom_name?: string
+    custom_name?: string // OrcaSlicer preset name of the assigned profile
     sku?: string
     brand?: string
+    name?: string
+    filament_id?: string // library profile on the slot
+    source?: 'library' | 'rfid' | 'manual' | string
+    orca_filament_id?: string
+    extruder_temp?: { min?: number; max?: number }
+    hotbed_temp?: { min?: number; max?: number }
+    total?: number
+    current?: number
 }
 
 export interface AceInstanceState {
@@ -195,6 +203,12 @@ export interface AceManagerState {
     toolchange_phase?: string
     toolchange_steps?: string[]
     stats?: AceStats
+    /** Filament library of the driver: system catalog plus the user's profiles, by ID. */
+    filaments?: Record<string, AceFilament>
+    filament_library?: AceFilamentLibrary
+    /** OrcaSlicer filament presets usable on this printer. */
+    orca_presets?: AceOrcaPreset[]
+    orca_presets_source?: string
 }
 
 export interface AceUnit {
@@ -202,22 +216,61 @@ export interface AceUnit {
     state: AceInstanceState
 }
 
-/** A filament profile in the ACE library (Moonraker database, namespace mainsail, key ace.filaments). */
+/** A filament profile of the driver's library (printer.ace.filaments). System profiles are read only. */
 export interface AceFilament {
+    id: string
+    material: string
+    color: string // '#RRGGBB' or ''
+    brand: string
+    name: string
+    target_temp: number | null
+    min_temp: number | null
+    max_temp: number | null
+    bed_temp: number | null
+    pressure_advance: number | null
+    max_flow: number | null // mm³/s
+    nominal_length_m: number | null
+    rfid_codes: string[] // tag SKUs, or a series prefix ("A00" matches "A00-xx")
+    aliases: string[]
+    spoolman_id: number | null
+    source: 'system' | 'user' | 'import' | 'rfid'
+    orca_filament_id?: string
+    orca_filament_id_default?: string
+    orca_filament_id_custom?: boolean
+    orca_preset?: string // name of the OrcaSlicer preset with that ID
+}
+
+export interface AceFilamentLibrary {
+    path: string
+    custom_count: number
+    system_count: number
+    error: string // set when the library file is damaged: writes are refused
+}
+
+/** An OrcaSlicer filament preset (printer.ace.orca_presets), or one of the user's own. */
+export interface AceOrcaPreset {
+    id: string
+    name: string
+    type: string
+    vendor: string
+    user?: boolean // kept in Mainsail's settings (gui.ace.customOrcaPresets)
+}
+
+/** A profile of the old Mainsail-side library (gui.ace.filaments), kept only to import it once. */
+export interface AceLegacyFilament {
     id: string
     brand: string
     name: string
     material: string
     color: string // #RRGGBB
-    temp: number // nozzle °C sent to ACE_SET_SLOT
-    preset: string // slicer filament preset name (FILAMENT_SETTINGS_ID), optional
-    rfidSkus: string[] // RFID SKUs (e.g. Bambu Lab "A01-K1") that resolve to this profile
-    minTemp?: number // nozzle °C range of the spool
+    temp: number
+    preset?: string
+    rfidSkus?: string[]
+    minTemp?: number
     maxTemp?: number
     pressureAdvance?: number
-    maxFlow?: number // mm³/s
-    nominalLengthM?: number // filament on a new spool, metres
-    source?: 'import' | 'user'
+    maxFlow?: number
+    nominalLengthM?: number
 }
 
 export interface AceDryPreset {

@@ -1,12 +1,13 @@
 <template>
     <div v-if="supported && (sequence.length || groups.length || showEmpty)" class="ace-runout">
         <div v-if="!sequence.length && !groups.length" class="text-caption text--secondary">
-            No two ready spools share material and colour. Endless spool uses the match mode.
+            Nessuna coppia di bobine pronte ha stesso materiale e colore. L'endless spool usa la modalità di
+            abbinamento.
         </div>
 
         <div v-if="sequence.length && !activeGroupKey" class="ace-runout-group ace-runout-group--active">
             <div class="ace-runout-group-head">
-                <span class="ace-runout-group-name">Active sequence</span>
+                <span class="ace-runout-group-name">Sequenza attiva</span>
             </div>
             <div class="ace-runout-chain">
                 <template v-for="(step, index) in sequence">
@@ -17,7 +18,7 @@
                         :title="step.title">
                         <span class="ace-runout-dot" :style="{ backgroundColor: step.color }" />
                         {{ step.label }}
-                        <span v-if="step.loaded" class="ace-runout-inuse">in use</span>
+                        <span v-if="step.loaded" class="ace-runout-inuse">in uso</span>
                     </span>
                     <v-icon v-if="index < sequence.length - 1" :key="`seq-arrow-${step.tool}`" small>
                         {{ mdiArrowRightThin }}
@@ -37,9 +38,9 @@
             <div class="ace-runout-group-head">
                 <span class="ace-runout-dot" :style="{ backgroundColor: group.color }" />
                 <span class="ace-runout-group-name">{{ group.material }}</span>
-                <span v-if="group.key === activeGroupKey" class="ace-runout-inuse">active</span>
+                <span v-if="group.key === activeGroupKey" class="ace-runout-inuse">attivo</span>
                 <span class="ace-runout-group-note">
-                    {{ group.steps.length }} spools · {{ group.manual ? 'your order' : 'slot order' }}
+                    {{ group.steps.length }} bobine · {{ group.manual ? 'ordine personalizzato' : 'ordine degli slot' }}
                 </span>
                 <v-spacer />
                 <v-btn
@@ -47,10 +48,10 @@
                     x-small
                     text
                     :disabled="!klipperReadyForGui"
-                    title="Choose the order in which these spools are used"
+                    title="Scegli l'ordine in cui usare queste bobine"
                     @click="startOrder(group)">
                     <v-icon x-small left>{{ mdiSortVariant }}</v-icon>
-                    Order
+                    Ordine
                 </v-btn>
             </div>
 
@@ -63,7 +64,7 @@
                         :title="step.title">
                         <span class="ace-runout-dot" :style="{ backgroundColor: step.color }" />
                         {{ step.label }}
-                        <span v-if="step.loaded" class="ace-runout-inuse">in use</span>
+                        <span v-if="step.loaded" class="ace-runout-inuse">in uso</span>
                     </span>
                     <v-icon v-if="index < group.steps.length - 1" :key="`${group.key}-arrow-${step.tool}`" small>
                         {{ mdiArrowRightThin }}
@@ -73,8 +74,8 @@
 
             <div v-else>
                 <div class="ace-runout-hint">
-                    Spools are used from first to last. Move them with the arrows, then save. Saving replaces the old
-                    per-spool chains.
+                    Le bobine si usano dalla prima all'ultima. Spostale con le frecce, poi salva. Salvando si
+                    sostituiscono le vecchie catene per bobina.
                 </div>
                 <ol class="ace-runout-editor">
                     <li v-for="(tool, position) in draft" :key="`draft-${tool}`" class="ace-runout-editor-row">
@@ -88,7 +89,7 @@
                             icon
                             small
                             :disabled="position === 0"
-                            :aria-label="`Use T${tool} earlier`"
+                            :aria-label="`Usa T${tool} prima`"
                             @click="move(position, -1)">
                             <v-icon small>{{ mdiArrowUp }}</v-icon>
                         </v-btn>
@@ -96,26 +97,26 @@
                             icon
                             small
                             :disabled="position === draft.length - 1"
-                            :aria-label="`Use T${tool} later`"
+                            :aria-label="`Usa T${tool} dopo`"
                             @click="move(position, 1)">
                             <v-icon small>{{ mdiArrowDown }}</v-icon>
                         </v-btn>
                     </li>
                 </ol>
                 <div class="d-flex align-center">
-                    <v-btn x-small text @click="editing = null">Cancel</v-btn>
+                    <v-btn x-small text @click="editing = null">Annulla</v-btn>
                     <v-btn
                         x-small
                         text
                         :disabled="!group.manual"
-                        title="Use the slot order again"
+                        title="Torna all'ordine degli slot"
                         @click="resetOrder(group)">
-                        Automatic
+                        Automatico
                     </v-btn>
                     <v-spacer />
                     <v-btn x-small color="primary" :disabled="!klipperReadyForGui" @click="saveOrder">
                         <v-icon x-small left>{{ mdiContentSave }}</v-icon>
-                        Save
+                        Salva
                     </v-btn>
                 </div>
             </div>

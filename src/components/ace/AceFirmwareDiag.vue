@@ -10,7 +10,7 @@
                     outlined
                     :disabled="!klipperReadyForGui"
                     @click="aceSend(`ACE_DIAG INSTANCE=${unit.index}`, `ace_diag_${unit.index}`)">
-                    Read now
+                    Leggi ora
                 </v-btn>
             </div>
 
@@ -20,11 +20,11 @@
                         <td>Feed assist (ACE)</td>
                         <td>
                             <v-chip x-small label :color="phaseColor(unit.state.feed_assist.phase)">
-                                {{ humanize(unit.state.feed_assist.phase) }}
+                                {{ humanize(aceStateLabel(unit.state.feed_assist.phase)) }}
                             </v-chip>
                             <span v-if="assistSlot(unit) !== null" class="ml-1">slot {{ assistSlot(unit) + 1 }}</span>
                             <span class="text--secondary ml-1">
-                                · last stop: {{ stopReason(unit.state.feed_assist.last_stop_reason) }}
+                                · ultimo arresto: {{ stopReason(unit.state.feed_assist.last_stop_reason) }}
                             </span>
                             <v-btn
                                 v-if="assistTool(unit) !== null"
@@ -33,12 +33,12 @@
                                 class="ml-2"
                                 :disabled="!klipperReadyForGui || aceToolchangeActive"
                                 @click="toggleAssist(unit)">
-                                {{ assistOn(unit) ? 'Stop' : 'Start' }} on T{{ assistTool(unit) }}
+                                {{ assistOn(unit) ? 'Ferma' : 'Avvia' }} su T{{ assistTool(unit) }}
                             </v-btn>
                         </td>
                     </tr>
                     <tr v-if="inputs(unit).length">
-                        <td>Slot inputs</td>
+                        <td>Ingressi slot</td>
                         <td>
                             <v-chip
                                 v-for="(present, i) in inputs(unit)"
@@ -48,26 +48,26 @@
                                 class="mr-1"
                                 :color="present === 1 ? 'success' : undefined"
                                 :title="inputTitle(present)">
-                                {{ i + 1 }}: {{ present === 1 ? 'yes' : present === 0 ? 'no' : '?' }}
+                                {{ i + 1 }}: {{ present === 1 ? 'sì' : present === 0 ? 'no' : '?' }}
                             </v-chip>
                         </td>
                     </tr>
                     <tr v-if="hall1(unit).length">
-                        <td>Buffer sensors (Hall)</td>
+                        <td>Sensori buffer (Hall)</td>
                         <td>
                             <v-chip v-for="(v, i) in hall1(unit)" :key="i" x-small label class="mr-1">
                                 {{ i + 1 }}: {{ v }}
                             </v-chip>
-                            <v-chip x-small label>shared: {{ diag(unit).snapshot.hall2 }}</v-chip>
+                            <v-chip x-small label>condiviso: {{ diag(unit).snapshot.hall2 }}</v-chip>
                             <div v-if="hallTrace(unit)" class="text-caption">{{ hallTraceText(unit) }}</div>
                             <div class="text-caption text--secondary">
-                                <span v-if="selectorText(unit)">selector {{ selectorText(unit) }} ·</span>
+                                <span v-if="selectorText(unit)">selettore {{ selectorText(unit) }} ·</span>
                                 {{ snapshotAge(unit) }}
                             </div>
                         </td>
                     </tr>
                     <tr v-if="hasInputLoss(unit)">
-                        <td>Last input loss</td>
+                        <td>Ultima perdita ingresso</td>
                         <td>{{ inputLoss(unit) }}</td>
                     </tr>
                     <tr v-if="diag(unit).watchdog">
@@ -75,22 +75,22 @@
                         <td :class="{ 'error--text': diag(unit).watchdog.latched }">{{ watchdog(unit) }}</td>
                     </tr>
                     <tr v-if="diag(unit).link">
-                        <td>USB link</td>
+                        <td>Collegamento USB</td>
                         <td>
-                            {{ diag(unit).link.crc_valid }} frames ok ·
+                            {{ diag(unit).link.crc_valid }} frame ok ·
                             <span :class="{ 'warning--text': diag(unit).link.crc_invalid > 0 }">
-                                {{ diag(unit).link.crc_invalid }} bad CRC
+                                {{ diag(unit).link.crc_invalid }} CRC errati
                             </span>
                             <span class="text--secondary">
-                                · reset flags {{ diag(unit).link.reset_flags.join(', ') || 'none' }}
+                                · flag di reset {{ diag(unit).link.reset_flags.join(', ') || 'nessuno' }}
                             </span>
                         </td>
                     </tr>
                     <tr v-if="diag(unit).snapshot">
-                        <td>ACE uptime</td>
+                        <td>Uptime ACE</td>
                         <td>
                             {{ duration(diag(unit).snapshot.uptime_ms) }}
-                            <span v-if="diag(unit).snapshot.motor_error" class="error--text">· motor error</span>
+                            <span v-if="diag(unit).snapshot.motor_error" class="error--text">· errore motore</span>
                         </td>
                     </tr>
                 </tbody>
@@ -98,12 +98,12 @@
 
             <template v-if="runtimeRows(unit).length">
                 <div class="d-flex align-center mt-3 mb-1">
-                    <span class="text-subtitle-2">Runtime settings</span>
+                    <span class="text-subtitle-2">Impostazioni runtime</span>
                     <v-spacer />
                     <template v-if="editUnit === unit.index">
-                        <v-btn x-small text class="mr-1" @click="editUnit = null">Cancel</v-btn>
+                        <v-btn x-small text class="mr-1" @click="editUnit = null">Annulla</v-btn>
                         <v-btn x-small color="primary" :disabled="!canApply(unit)" @click="applyEdit(unit)">
-                            Apply and save
+                            Applica e salva
                         </v-btn>
                     </template>
                     <template v-else>
@@ -114,15 +114,15 @@
                             class="mr-1"
                             :disabled="!canEditRuntime"
                             @click="forgetSaved(unit)">
-                            Back to config
+                            Torna al config
                         </v-btn>
                         <v-btn
                             x-small
                             outlined
                             :disabled="!canEditRuntime"
-                            :title="canEditRuntime ? '' : 'Only with no print running'"
+                            :title="canEditRuntime ? '' : 'Solo senza stampe in corso'"
                             @click="startEdit(unit)">
-                            Edit
+                            Modifica
                         </v-btn>
                     </template>
                 </div>
@@ -131,7 +131,7 @@
                         <tr v-for="row in runtimeRows(unit)" :key="row.key">
                             <td>
                                 {{ row.label }}
-                                <v-chip v-if="row.saved" x-small label outlined class="ml-1">saved</v-chip>
+                                <v-chip v-if="row.saved" x-small label outlined class="ml-1">salvato</v-chip>
                             </td>
                             <td v-if="editUnit === unit.index" class="text-right" style="width: 170px">
                                 <v-select
@@ -154,46 +154,43 @@
                                     hide-details
                                     class="mt-0 pt-0" />
                             </td>
-                            <td
-                                v-else
-                                class="text-right text-no-wrap"
-                                :class="{ 'font-weight-bold': row.changed }">
+                            <td v-else class="text-right text-no-wrap" :class="{ 'font-weight-bold': row.changed }">
                                 {{ row.text }}
-                                <span v-if="row.changed" class="text--secondary">(default {{ row.defText }})</span>
+                                <span v-if="row.changed" class="text--secondary">(predefinito {{ row.defText }})</span>
                             </td>
                         </tr>
                     </tbody>
                 </v-simple-table>
                 <div v-if="preloadHold(unit)" class="text-caption text--secondary mt-1">
-                    Automatic preload held: {{ preloadHold(unit) }}.
+                    Precarico automatico sospeso: {{ preloadHold(unit) }}.
                 </div>
                 <div v-if="insertionEligible(unit) !== null" class="text-caption text--secondary mt-1">
-                    Next insertion preloads on:
-                    {{ insertionEligible(unit).length ? 'slot ' + insertionEligible(unit).join(', ') : 'no slot' }}
-                    (a slot must stay empty 2 s first).
+                    Il prossimo inserimento precarica su:
+                    {{ insertionEligible(unit).length ? 'slot ' + insertionEligible(unit).join(', ') : 'nessuno slot' }}
+                    (lo slot deve prima restare vuoto 2 s).
                 </div>
                 <div v-if="blockedBy(unit).length" class="text-caption warning--text mt-1">
-                    The ACE refuses changes now: {{ blockedBy(unit).join(', ') }}.
+                    Ora l'ACE rifiuta le modifiche: {{ blockedBy(unit).join(', ') }}.
                 </div>
                 <div class="text-caption text--secondary mt-1">
-                    The ACE keeps them in memory only; the driver writes the config values, or the ones saved here,
-                    again at every connect. They can be changed only with no print running.
+                    L'ACE le tiene solo in memoria; a ogni connessione il driver riscrive i valori del config, o quelli
+                    salvati qui. Si possono cambiare solo senza stampe in corso.
                 </div>
             </template>
 
             <template v-if="events(unit).length">
                 <div class="text-subtitle-2 mt-3 mb-1">
-                    Feed-assist events
+                    Eventi feed assist
                     <span class="text-caption text--secondary">
-                        (newest first, {{ diag(unit).sequence }} since the ACE started)
+                        (più recenti prima, {{ diag(unit).sequence }} dall'avvio dell'ACE)
                     </span>
                 </div>
                 <v-simple-table dense>
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>ACE time</th>
-                            <th>Event</th>
+                            <th>Tempo ACE</th>
+                            <th>Evento</th>
                             <th>Slot</th>
                         </tr>
                     </thead>
@@ -218,9 +215,9 @@
 
             <template v-if="criticalEvents(unit).length">
                 <div class="text-subtitle-2 mt-3 mb-1">
-                    Stops and faults
+                    Arresti e guasti
                     <span class="text-caption text--secondary">
-                        (newest first, kept apart so selector moves cannot push them out)
+                        (più recenti prima, tenuti a parte così i movimenti del selettore non li scalzano)
                     </span>
                 </div>
                 <v-simple-table dense>
@@ -235,13 +232,7 @@
             </template>
 
             <div class="mt-2">
-                <v-chip
-                    v-for="feature in features(unit)"
-                    :key="feature"
-                    x-small
-                    label
-                    outlined
-                    class="mr-1 mb-1">
+                <v-chip v-for="feature in features(unit)" :key="feature" x-small label outlined class="mr-1 mb-1">
                     {{ feature }}
                 </v-chip>
             </div>
@@ -252,6 +243,7 @@
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import AceMixin from '@/components/mixins/ace'
+import { aceStateLabel } from '@/components/ace/aceLabels'
 import { AceAssistEvent, AceDiagnostics, AceHallTrace, AceInputLoss, AceUnit } from '@/types/ace'
 
 const PHASE_COLORS: Record<string, string> = {
@@ -264,13 +256,13 @@ const PHASE_COLORS: Record<string, string> = {
 }
 
 const STOP_REASONS: Record<string, string> = {
-    none: 'none',
-    host_stop_requested: 'stopped by Klipper',
-    presence_absent: 'no filament at the input',
-    communication_not_ready: 'USB not ready',
-    selector_error: 'selector error',
-    cleanup_unknown: 'unknown',
-    host_silence: 'Klipper silent for 30 s (watchdog)',
+    none: 'nessuno',
+    host_stop_requested: 'fermato da Klipper',
+    presence_absent: "nessun filamento all'ingresso",
+    communication_not_ready: 'USB non pronta',
+    selector_error: 'errore selettore',
+    cleanup_unknown: 'sconosciuto',
+    host_silence: 'Klipper silente per 30 s (watchdog)',
 }
 
 type RuntimeKey =
@@ -294,20 +286,20 @@ interface RuntimeSetting {
 
 // ranges as the driver checks them (acepro-any-klipper assist_diag.RUNTIME_KEYS)
 const RUNTIME_SETTINGS: RuntimeSetting[] = [
-    { key: 'preload_mm', label: 'Preload length', unit: 'mm', def: 650, min: 300, max: 650 },
-    { key: 'insertion_filter_ms', label: 'Insertion filter', unit: 'ms', def: 500, min: 500, max: 3000 },
-    { key: 'assist_segment_mm', label: 'Assist push segment', unit: 'mm', def: 17, min: 5, max: 17 },
-    { key: 'assist_speed', label: 'Assist speed', unit: '', def: 28, min: 10, max: 28 },
-    { key: 'host_stop_rewind_mm', label: 'Rewind after an assist stop', unit: 'mm', def: 13, min: 0, max: 13 },
-    { key: 'input_loss_rewind_mm', label: 'Rewind after a spool end', unit: 'mm', def: 0, min: 0, max: 13 },
+    { key: 'preload_mm', label: 'Lunghezza precarico', unit: 'mm', def: 650, min: 300, max: 650 },
+    { key: 'insertion_filter_ms', label: 'Filtro inserimento', unit: 'ms', def: 500, min: 500, max: 3000 },
+    { key: 'assist_segment_mm', label: 'Segmento spinta assist', unit: 'mm', def: 17, min: 5, max: 17 },
+    { key: 'assist_speed', label: 'Velocità assist', unit: '', def: 28, min: 10, max: 28 },
+    { key: 'host_stop_rewind_mm', label: 'Riavvolgimento dopo stop assist', unit: 'mm', def: 13, min: 0, max: 13 },
+    { key: 'input_loss_rewind_mm', label: 'Riavvolgimento a fine bobina', unit: 'mm', def: 0, min: 0, max: 13 },
     {
         key: 'auto_preload_mode',
-        label: 'Automatic preload',
+        label: 'Precarico automatico',
         unit: '',
         def: 1,
         min: 0,
         max: 3,
-        names: ['off', 'stock', 'coordinated', 'insertion only'],
+        names: ['spento', 'originale', 'coordinato', 'solo inserimento'],
     },
 ]
 
@@ -321,6 +313,8 @@ interface RuntimeRow extends RuntimeSetting {
 
 @Component
 export default class AceFirmwareDiag extends Mixins(AceMixin) {
+    readonly aceStateLabel = aceStateLabel
+
     /** Units running OpenACE firmware (they advertise their features). */
     get diagUnits(): AceUnit[] {
         return this.aceUnits.filter((u) => Object.keys(u.state.firmware_features ?? {}).length > 0)
@@ -357,8 +351,8 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
     }
 
     inputTitle(present: number | null): string {
-        if (present === 1) return 'Filament at the input'
-        return present === 0 ? 'No filament at the input' : 'Unknown'
+        if (present === 1) return "Filamento all'ingresso"
+        return present === 0 ? "Nessun filamento all'ingresso" : 'Sconosciuto'
     }
 
     lastInputLoss(unit: AceUnit): AceInputLoss | null | undefined {
@@ -371,17 +365,18 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
 
     inputLoss(unit: AceUnit): string {
         const loss = this.lastInputLoss(unit)
-        if (!loss) return 'none since the ACE started'
-        return `slot ${loss.slot + 1}, ${this.duration(loss.tick)} after the ACE started`
+        if (!loss) return "nessuna dall'avvio dell'ACE"
+        return `slot ${loss.slot + 1}, ${this.duration(loss.tick)} dopo l'avvio dell'ACE`
     }
 
     watchdog(unit: AceUnit): string {
         const wd = this.diag(unit).watchdog
         if (!wd) return ''
         const timeout = `${Math.round(wd.timeout_ms / 1000)} s`
-        if (wd.latched) return `stopped feed assist on slot ${(wd.tracked_slot ?? -1) + 1}: Klipper silent ${timeout}`
-        if (wd.tracked_slot !== null) return `watching slot ${wd.tracked_slot + 1} (timeout ${timeout})`
-        return `idle (timeout ${timeout})`
+        if (wd.latched)
+            return `feed assist fermato sullo slot ${(wd.tracked_slot ?? -1) + 1}: Klipper silente ${timeout}`
+        if (wd.tracked_slot !== null) return `sorveglia lo slot ${wd.tracked_slot + 1} (timeout ${timeout})`
+        return `inattivo (timeout ${timeout})`
     }
 
     /** Filtered Hall1 per slot as the firmware reads it (1 = byte set, active-low input). */
@@ -396,8 +391,8 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
     hallTraceText(unit: AceUnit): string {
         const t = this.hallTrace(unit)
         if (!t) return ''
-        const decision = ['not evaluated', 'no demand', 'demand'][t.decision] ?? t.decision
-        return `assist on slot ${t.slot + 1}: last decision ${decision}, ${t.changes} changes in ${t.samples} samples (GPIO mask ${t.gpio_mask})`
+        const decision = ['non valutata', 'nessuna richiesta', 'richiesta'][t.decision] ?? t.decision
+        return `assist sullo slot ${t.slot + 1}: ultima decisione ${decision}, ${t.changes} cambi in ${t.samples} campioni (maschera GPIO ${t.gpio_mask})`
     }
 
     criticalEvents(unit: AceUnit): AceAssistEvent[] {
@@ -412,7 +407,7 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
         const config = this.diag(unit).runtime_config
         if (!config) return []
         // a setting the firmware does not have is missing from its reply
-        const text = (s: typeof RUNTIME_SETTINGS[number], v: number) =>
+        const text = (s: (typeof RUNTIME_SETTINGS)[number], v: number) =>
             s.names?.[v] ?? `${v}${s.unit ? ' ' + s.unit : ''}`
         const saved = unit.state.runtime_saved ?? {}
         return RUNTIME_SETTINGS.filter((s) => config[s.key] !== undefined).map((s) => ({
@@ -440,9 +435,7 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
 
     modeItems(unit: AceUnit, row: RuntimeRow): { text: string; value: number }[] {
         const insertOnly = 'fa_preload_insert_only' in (unit.state.firmware_features ?? {})
-        return (row.names ?? [])
-            .map((text, value) => ({ text, value }))
-            .filter((item) => item.value < 3 || insertOnly)
+        return (row.names ?? []).map((text, value) => ({ text, value })).filter((item) => item.value < 3 || insertOnly)
     }
 
     draftValid(row: RuntimeRow): boolean {
@@ -478,8 +471,8 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
 
     forgetSaved(unit: AceUnit): void {
         this.aceConfirm(
-            'Back to the config',
-            'Drop the settings saved from here: the ACE gets the values of sv08_ace.cfg again (firmware defaults where the config has none).',
+            'Torna al config',
+            "Eliminare le impostazioni salvate da qui? L'ACE riceve di nuovo i valori di sv08_ace.cfg (default del firmware dove il config non li ha).",
             `ACE_RUNTIME_CONFIG INSTANCE=${unit.index} FORGET=1`
         )
         this.editUnit = null
@@ -511,8 +504,8 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
             return
         }
         this.aceConfirm(
-            'Stop feed assist',
-            `While printing, without feed assist the extruder pulls T${tool} through the whole tube by itself: it can under-extrude and trip a tangle sensor. Stop it?`,
+            'Ferma feed assist',
+            `Durante la stampa, senza feed assist l'estrusore tira T${tool} da solo lungo tutto il tubo: può sottoestrudere e far scattare un sensore di groviglio. Fermarlo?`,
             gcode
         )
     }
@@ -533,13 +526,13 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
         const t = this.diag(unit).snapshot?.time
         if (!t) return ''
         const s = Math.max(0, Math.round(this.now / 1000 - t))
-        return s < 5 ? 'live' : `read ${this.duration(s * 1000)} ago`
+        return s < 5 ? 'in diretta' : `letto ${this.duration(s * 1000)} fa`
     }
 
     selectorText(unit: AceUnit): string {
         const sel = this.diag(unit).snapshot?.selector
         if (!Array.isArray(sel)) return ''
-        return sel[0] === 0 && sel[1] === 0 ? 'free (Z0)' : `position ${sel.join(' → ')}`
+        return sel[0] === 0 && sel[1] === 0 ? 'libero (Z0)' : `posizione ${sel.join(' → ')}`
     }
 
     preloadHold(unit: AceUnit): string {
@@ -561,9 +554,9 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
 
     capturedText(unit: AceUnit): string {
         const d = this.diag(unit)
-        if (!d.time) return 'not read yet'
+        if (!d.time) return 'non ancora letto'
         const at = new Date(d.time * 1000).toLocaleTimeString()
-        return `read ${at} (${d.reason ?? ''}${d.partial ? ', partial' : ''})`
+        return `letto alle ${at} (${d.reason ?? ''}${d.partial ? ', parziale' : ''})`
     }
 
     duration(ms: number): string {

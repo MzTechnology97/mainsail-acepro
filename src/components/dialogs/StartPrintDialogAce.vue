@@ -1,16 +1,16 @@
 <template>
     <v-card-text class="pt-0 pb-2 bt-1 ace-start">
         <div class="d-flex align-center flex-wrap pt-3">
-            <span class="text-subtitle-2 mr-2">ACE spools</span>
+            <span class="text-subtitle-2 mr-2">Bobine ACE</span>
             <v-chip v-if="restored" x-small label color="primary" outlined class="mr-2">
-                Last choice for this file
+                Ultima scelta per questo file
             </v-chip>
             <v-spacer />
             <v-btn-toggle v-if="ready" v-model="view" mandatory dense class="mr-1">
-                <v-btn value="list" small title="List" aria-label="List view">
+                <v-btn value="list" small title="Elenco" aria-label="Vista elenco">
                     <v-icon small>{{ mdiFormatListBulleted }}</v-icon>
                 </v-btn>
-                <v-btn value="map" small title="Map" aria-label="Map view">
+                <v-btn value="map" small title="Mappa" aria-label="Vista mappa">
                     <v-icon small>{{ mdiMapOutline }}</v-icon>
                 </v-btn>
             </v-btn-toggle>
@@ -19,8 +19,8 @@
                     <v-btn
                         icon
                         small
-                        title="Saved mappings and auto-match"
-                        aria-label="Mapping options"
+                        title="Mappature salvate e abbinamento automatico"
+                        aria-label="Opzioni mappatura"
                         v-bind="attrs"
                         v-on="on">
                         <v-icon small>{{ mdiDotsVertical }}</v-icon>
@@ -28,33 +28,35 @@
                 </template>
                 <v-list dense min-width="280">
                     <v-list-item @click="autoMatch">
-                        <v-list-item-title>Auto-match (best spool for every filament)</v-list-item-title>
+                        <v-list-item-title>
+                            Abbinamento automatico (bobina migliore per ogni filamento)
+                        </v-list-item-title>
                     </v-list-item>
                     <v-list-item @click="asSliced">
-                        <v-list-item-title>As sliced (T0, T1… unchanged)</v-list-item-title>
+                        <v-list-item-title>Come da slicer (T0, T1… invariati)</v-list-item-title>
                     </v-list-item>
                     <v-divider />
-                    <v-subheader>Saved mappings</v-subheader>
+                    <v-subheader>Mappature salvate</v-subheader>
                     <v-list-item v-for="preset in presets" :key="preset.name" @click="applyPreset(preset)">
                         <v-list-item-title>{{ preset.name }}</v-list-item-title>
                         <v-list-item-action class="my-0">
                             <v-btn
                                 icon
                                 x-small
-                                title="Delete"
-                                aria-label="Delete saved mapping"
+                                title="Elimina"
+                                aria-label="Elimina mappatura salvata"
                                 @click.stop="deletePreset(preset)">
                                 <v-icon x-small>{{ mdiClose }}</v-icon>
                             </v-btn>
                         </v-list-item-action>
                     </v-list-item>
                     <v-list-item v-if="presets.length === 0">
-                        <v-list-item-title class="text-body-2">Nothing saved yet</v-list-item-title>
+                        <v-list-item-title class="text-body-2">Ancora nulla di salvato</v-list-item-title>
                     </v-list-item>
                     <v-list-item class="py-1">
                         <v-text-field
                             v-model="presetName"
-                            label="Save this mapping as"
+                            label="Salva questa mappatura come"
                             dense
                             hide-details
                             @keydown.enter.prevent="savePreset" />
@@ -62,8 +64,8 @@
                             icon
                             small
                             class="ml-1"
-                            title="Save"
-                            aria-label="Save mapping"
+                            title="Salva"
+                            aria-label="Salva mappatura"
                             :disabled="!presetName.trim()"
                             @click="savePreset">
                             <v-icon small>{{ mdiContentSave }}</v-icon>
@@ -75,11 +77,11 @@
 
         <div v-if="!ready" class="text-body-2 py-2">
             <v-progress-circular indeterminate size="16" width="2" class="mr-2" />
-            Reading file details…
+            Lettura dettagli del file…
         </div>
 
         <template v-else>
-            <div class="text-body-2 text--secondary mb-1">Pick which ACE spool prints each sliced filament.</div>
+            <div class="text-body-2 text--secondary mb-1">Scegli quale bobina ACE stampa ogni filamento del file.</div>
             <ace-mapping-view
                 v-if="view === 'map'"
                 :rows="rows"
@@ -103,14 +105,14 @@
                         v-if="rows.length > 1"
                         small
                         class="mr-1 ace-drag"
-                        title="Drag onto another row to swap the spools">
+                        title="Trascina su un'altra riga per scambiare le bobine">
                         {{ mdiDragVertical }}
                     </v-icon>
                     <div class="ace-map-source d-flex align-center">
                         <div class="ace-dot mr-2" :style="{ backgroundColor: row.color || '#888' }" />
                         <div class="text-truncate">
                             <div class="text-body-2 font-weight-bold">
-                                T{{ row.tool }} · {{ row.type || 'Filament' }}
+                                T{{ row.tool }} · {{ row.type || 'Filamento' }}
                             </div>
                             <div class="text-caption text-truncate">{{ rowSubtitle(row) }}</div>
                         </div>
@@ -122,7 +124,7 @@
                             :items="aceSlotTargets"
                             item-value="tool"
                             item-disabled="disabled"
-                            :aria-label="`ACE spool for T${row.tool}`"
+                            :aria-label="`Bobina ACE per T${row.tool}`"
                             dense
                             outlined
                             hide-details
@@ -157,26 +159,26 @@
 
             <div v-if="warningCount > 0 || purgeText" class="text-caption pt-1">
                 <span v-if="warningCount > 0" class="warning--text mr-2">
-                    {{ warningCount }} {{ warningCount === 1 ? 'thing needs' : 'things need' }} a look.
+                    {{ warningCount }} {{ warningCount === 1 ? 'punto da controllare' : 'punti da controllare' }}.
                 </span>
                 {{ purgeText }}
             </div>
             <v-alert v-if="readyCount === 0" dense text type="warning" class="mt-2 mb-0 text-body-2">
-                No ACE slot is ready. The file prints as sliced.
+                Nessuno slot ACE è pronto. Il file viene stampato come da slicer.
             </v-alert>
 
             <div v-if="dryPlan.length" class="mt-2">
                 <v-btn v-if="!confirmDry" x-small text color="primary" class="px-0" @click="confirmDry = true">
-                    Dry these spools first…
+                    Prima essicca queste bobine…
                 </v-btn>
                 <v-alert v-else dense text type="info" class="mb-0 text-body-2">
                     <div v-for="line in dryLines" :key="line">{{ line }}</div>
-                    <div class="mt-1">The print does not start. Start it again when the dryers are done.</div>
+                    <div class="mt-1">La stampa non parte. Riavviala quando gli essiccatori hanno finito.</div>
                     <div class="d-flex mt-1">
                         <v-spacer />
-                        <v-btn x-small text @click="confirmDry = false">Cancel</v-btn>
+                        <v-btn x-small text @click="confirmDry = false">Annulla</v-btn>
                         <v-btn x-small color="primary" :disabled="!klipperReadyForGui" @click="dryFirst">
-                            Start drying
+                            Avvia essiccazione
                         </v-btn>
                     </div>
                 </v-alert>
@@ -289,7 +291,7 @@ export default class StartPrintDialogAce extends Mixins(AceMixin) {
 
         const mm = length * (Number.isFinite(multiplier) ? multiplier : 1)
         const grams = Math.round(mm * ACE_GRAMS_PER_MM * 100) / 100
-        return `Each tool change purges about ${Math.round(mm)} mm of filament (≈ ${grams} g).`
+        return `Ogni cambio tool spurga circa ${Math.round(mm)} mm di filamento (≈ ${grams} g).`
     }
 
     get dryPlan(): { unit: number; preset: AceDryPreset; tools: number[] }[] {
@@ -299,7 +301,7 @@ export default class StartPrintDialogAce extends Mixins(AceMixin) {
     get dryLines(): string[] {
         return this.dryPlan.map((item) => {
             const tools = item.tools.map((t) => `T${t}`).join(', ')
-            return `ACE ${item.unit + 1}: ${item.preset.temp}°C for ${aceFormatMinutes(item.preset.minutes)} (${tools})`
+            return `ACE ${item.unit + 1}: ${item.preset.temp}°C per ${aceFormatMinutes(item.preset.minutes)} (${tools})`
         })
     }
 

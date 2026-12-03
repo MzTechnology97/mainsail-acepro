@@ -1,7 +1,7 @@
 <template>
     <v-menu bottom left offset-y :close-on-content-click="false" min-width="300">
         <template #activator="{ on, attrs }">
-            <v-btn icon tile title="ACE settings" aria-label="ACE settings" v-bind="attrs" v-on="on">
+            <v-btn icon tile title="Impostazioni ACE" aria-label="Impostazioni ACE" v-bind="attrs" v-on="on">
                 <v-icon>{{ mdiCog }}</v-icon>
             </v-btn>
         </template>
@@ -10,7 +10,7 @@
             <v-list-item v-if="aceEnablePinName">
                 <v-switch
                     :input-value="aceEnabled"
-                    label="ACE Pro support"
+                    label="Supporto ACE Pro"
                     hide-details
                     class="mt-0"
                     :disabled="!klipperReadyForGui"
@@ -29,7 +29,7 @@
                 <v-select
                     :value="endlessMode"
                     :items="endlessModes"
-                    label="Match spool by"
+                    label="Abbina bobina per"
                     dense
                     outlined
                     hide-details
@@ -40,8 +40,10 @@
             <v-list-item v-for="unit in aceUnits" :key="unit.index">
                 <v-switch
                     :input-value="unit.state.rfid_sync_enabled === true"
-                    :label="aceUnits.length > 1 ? `RFID inventory sync (ACE ${unit.index + 1})` : 'RFID inventory sync'"
-                    hint="Runtime only: [ace] rfid_inventory_sync_enabled applies again after a restart"
+                    :label="
+                        aceUnits.length > 1 ? `Sync inventario RFID (ACE ${unit.index + 1})` : 'Sync inventario RFID'
+                    "
+                    hint="Solo fino al riavvio: poi torna a valere [ace] rfid_inventory_sync_enabled"
                     persistent-hint
                     class="mt-0 mb-1"
                     :disabled="!klipperReadyForGui"
@@ -50,7 +52,7 @@
 
             <template v-if="logic">
                 <v-divider class="my-1" />
-                <v-subheader class="ace-menu-header">Driver logic</v-subheader>
+                <v-subheader class="ace-menu-header">Logica driver</v-subheader>
                 <v-list-item v-for="item in logicSwitches" :key="item.name">
                     <v-switch
                         :input-value="logic[item.name] === true"
@@ -64,7 +66,7 @@
             </template>
 
             <v-divider class="my-1" />
-            <v-subheader class="ace-menu-header">Layout</v-subheader>
+            <v-subheader class="ace-menu-header">Visualizzazione</v-subheader>
             <v-list-item>
                 <v-btn-toggle :value="aceLayout" mandatory dense @change="setLayout">
                     <v-btn v-for="item in layouts" :key="item.id" :value="item.id" small :title="item.title">
@@ -75,43 +77,43 @@
 
             <v-divider class="my-1" />
             <v-list-item :disabled="!aceCanMove" @click="confirmRun(smartLoadText, 'ACE_SMART_LOAD')">
-                <v-list-item-title>Smart load (verify all slots)</v-list-item-title>
+                <v-list-item-title>Carico intelligente (verifica tutti gli slot)</v-list-item-title>
             </v-list-item>
             <v-list-item :disabled="!aceCanMove" @click="confirmRun(smartUnloadText, 'ACE_SMART_UNLOAD')">
-                <v-list-item-title>Smart unload</v-list-item-title>
+                <v-list-item-title>Scarico intelligente</v-list-item-title>
             </v-list-item>
             <v-list-item :disabled="!aceCanMove" @click="confirmRun(unloadAllText, 'ACE_FULL_UNLOAD TOOL=ALL')">
-                <v-list-item-title>Unload all spools</v-list-item-title>
+                <v-list-item-title>Scarica tutte le bobine</v-list-item-title>
             </v-list-item>
             <v-list-item v-if="aceHasCutter" :disabled="!aceCanMove" @click="confirmRun(cutText, 'CUT_TIP')">
-                <v-list-item-title>Test the cutter</v-list-item-title>
+                <v-list-item-title>Prova la taglierina</v-list-item-title>
             </v-list-item>
             <v-list-item :disabled="!klipperReadyForGui" @click="aceSend('ACE_QUERY_SLOTS', 'ace_refresh')">
-                <v-list-item-title>Refresh slots</v-list-item-title>
+                <v-list-item-title>Aggiorna slot</v-list-item-title>
             </v-list-item>
             <v-list-item
                 :disabled="!klipperReadyForGui || !aceEnabled"
                 @click="aceSend('ACE_RECONNECT', 'ace_reconnect')">
-                <v-list-item-title>Reconnect ACE units</v-list-item-title>
+                <v-list-item-title>Riconnetti unità ACE</v-list-item-title>
             </v-list-item>
             <v-list-item
                 :disabled="!klipperReadyForGui || printerIsPrinting"
                 @click="confirmRun(resetText, 'ACE_RESET_ACTIVE_TOOLHEAD')">
-                <v-list-item-title class="error--text">Reset active tool…</v-list-item-title>
+                <v-list-item-title class="error--text">Reimposta tool attivo…</v-list-item-title>
             </v-list-item>
 
             <v-divider class="my-1" />
             <v-list-item @click="aceOpenLibrary()">
-                <v-list-item-title>Filament library…</v-list-item-title>
+                <v-list-item-title>Libreria filamenti…</v-list-item-title>
             </v-list-item>
             <v-list-item @click="aceUi.health = true">
-                <v-list-item-title>Health and counters…</v-list-item-title>
+                <v-list-item-title>Stato e contatori…</v-list-item-title>
             </v-list-item>
             <v-list-item v-if="aceHasCutter" @click="aceUi.cutterWizard = true">
-                <v-list-item-title>Cutter calibration…</v-list-item-title>
+                <v-list-item-title>Calibrazione taglierina…</v-list-item-title>
             </v-list-item>
             <v-list-item v-if="$route.path !== '/ace'" to="/ace">
-                <v-list-item-title>Open the full ACE page</v-list-item-title>
+                <v-list-item-title>Apri la pagina ACE completa</v-list-item-title>
             </v-list-item>
         </v-list>
     </v-menu>
@@ -130,52 +132,52 @@ export default class AceSettingsMenu extends Mixins(AceMixin) {
     readonly aceUi = aceUi
 
     readonly layouts: { id: AceLayout; title: string; icon: string }[] = [
-        { id: 'grid', title: 'Cards', icon: mdiViewGrid },
-        { id: 'strip', title: 'Compact strip', icon: mdiDotsHorizontal },
-        { id: 'rack', title: 'Spool rack', icon: mdiServer },
-        { id: 'table', title: 'Table', icon: mdiTable },
+        { id: 'grid', title: 'Schede', icon: mdiViewGrid },
+        { id: 'strip', title: 'Striscia compatta', icon: mdiDotsHorizontal },
+        { id: 'rack', title: 'Rack bobine', icon: mdiServer },
+        { id: 'table', title: 'Tabella', icon: mdiTable },
     ]
 
     readonly endlessModes: { value: AceEndlessSpoolMode; text: string }[] = [
-        { value: 'exact', text: 'Material and color' },
-        { value: 'material', text: 'Material only' },
-        { value: 'next', text: 'Next ready slot' },
+        { value: 'exact', text: 'Materiale e colore' },
+        { value: 'material', text: 'Solo materiale' },
+        { value: 'next', text: 'Prossimo slot pronto' },
     ]
 
-    readonly smartLoadText = 'Feed every loaded slot to the toolhead sensor to check the inventory?'
-    readonly smartUnloadText = 'Unload whatever filament is in the toolhead, using the sensors to find it?'
-    readonly unloadAllText = 'Retract every loaded spool all the way back into its ACE unit?'
-    readonly cutText = 'Move the toolhead to the cutter and cut the filament now?'
+    readonly smartLoadText = "Portare ogni slot caricato fino al sensore del toolhead per verificare l'inventario?"
+    readonly smartUnloadText = 'Scaricare il filamento presente nel toolhead, usando i sensori per trovarlo?'
+    readonly unloadAllText = 'Ritrarre del tutto ogni bobina caricata nella sua unità ACE?'
+    readonly cutText = 'Portare il toolhead alla taglierina e tagliare ora il filamento?'
     readonly resetText =
-        'Clear the loaded tool (set it to none) and the filament position back to bowden? ' +
-        'Use only after an error, once all filament has been pulled back past the splitter.'
+        'Azzerare il tool caricato (nessuno) e riportare la posizione del filamento a bowden? ' +
+        'Usare solo dopo un errore, quando tutto il filamento è stato ritirato oltre lo splitter.'
 
     // Driver behaviours (ACE_SET_LOGIC); the driver saves them, so they survive a restart.
     readonly logicSwitches: { name: string; label: string; hint: string }[] = [
         {
             name: 'spool_handoff',
-            label: 'Spool end handoff',
-            hint: 'At a spool end, an identical spool follows the old tail without stopping',
+            label: 'Passaggio a fine bobina',
+            hint: 'A fine bobina, una bobina identica segue la coda della vecchia senza fermarsi',
         },
         {
             name: 'stall_pause',
-            label: 'Pause when the filament stops',
-            hint: 'The ACE did not push for 150 mm of extrusion: clogged nozzle or jam',
+            label: 'Pausa se il filamento si ferma',
+            hint: "L'ACE non ha spinto per 150 mm di estrusione: ugello intasato o inceppamento",
         },
         {
             name: 'prefer_loaded',
-            label: 'Keep an identical loaded spool',
-            hint: 'Only when you picked no slot and set no manual sequence',
+            label: 'Tieni una bobina identica già caricata',
+            hint: 'Solo se non hai scelto uno slot né una sequenza manuale',
         },
         {
             name: 'auto_unload',
-            label: 'Unload at the end of a print',
-            hint: 'Only a finished print: not after a cancel or an error',
+            label: 'Scarica a fine stampa',
+            hint: 'Solo a stampa completata: non dopo un annullamento o un errore',
         },
         {
             name: 'orbiter_first',
-            label: 'ACE still during the unload',
-            hint: 'The extruder forms the tip and pulls the filament out alone, then the ACE retracts',
+            label: 'ACE fermo durante lo scarico',
+            hint: "L'estrusore forma la punta ed estrae il filamento da solo, poi l'ACE ritrae",
         },
     ]
 

@@ -3,14 +3,14 @@
         <div class="d-flex align-center flex-wrap mb-2">
             <span v-if="showTitle" class="text-h6 mr-2">ACE {{ unit.index + 1 }}</span>
             <v-chip small label :color="aceConnectionColor(unit)" class="mr-2">
-                {{ unit.state.connection_state || 'no data' }}
+                {{ aceStateLabel(unit.state.connection_state) || 'nessun dato' }}
             </v-chip>
             <span class="text-body-2 text-truncate">{{ deviceLabel }}</span>
             <v-spacer />
-            <span class="text-body-1" title="ACE chamber">
+            <span class="text-body-1" title="Camera ACE">
                 <v-icon small>{{ mdiThermometer }}</v-icon>
                 {{ temperatureLabel }}
-                <template v-if="unit.state.humidity">· {{ unit.state.humidity }}% RH</template>
+                <template v-if="unit.state.humidity">· {{ unit.state.humidity }}% UR</template>
             </span>
         </div>
 
@@ -33,6 +33,7 @@
 import { Component, Mixins, Prop } from 'vue-property-decorator'
 import { mdiThermometer } from '@mdi/js'
 import AceMixin from '@/components/mixins/ace'
+import { aceStateLabel } from '@/components/ace/aceLabels'
 import AceSlotCard from '@/components/ace/AceSlotCard.vue'
 import AceDryer from '@/components/ace/AceDryer.vue'
 import { AceSlot, AceUnit } from '@/types/ace'
@@ -43,6 +44,7 @@ export default class AceUnitGrid extends Mixins(AceMixin) {
     @Prop({ type: Boolean, default: false }) readonly showTitle!: boolean
 
     mdiThermometer = mdiThermometer
+    readonly aceStateLabel = aceStateLabel
 
     get slots(): AceSlot[] {
         return this.aceUnitSlots(this.unit)

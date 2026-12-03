@@ -1,17 +1,17 @@
 <template>
     <div>
         <v-alert v-if="!aceExists" dense text type="info">
-            Klipper does not report an ACE Pro. Load the acepro-any-klipper driver to use this page.
+            Klipper non rileva nessun ACE Pro. Carica il driver acepro-any-klipper per usare questa pagina.
         </v-alert>
         <v-row v-else>
             <v-col cols="12" md="7" class="pt-0 pt-md-3">
-                <panel :icon="mdiTrayFull" title="ACE Pro spools" card-class="ace-page-spools">
+                <panel :icon="mdiTrayFull" title="Bobine ACE Pro" card-class="ace-page-spools">
                     <template #buttons>
                         <v-btn
                             icon
                             tile
-                            title="Filament library"
-                            aria-label="Filament library"
+                            title="Libreria filamenti"
+                            aria-label="Libreria filamenti"
                             @click="aceOpenLibrary()">
                             <v-icon>{{ mdiDatabase }}</v-icon>
                         </v-btn>
@@ -34,7 +34,7 @@
             </v-col>
 
             <v-col cols="12" md="5" class="pt-0 pt-md-3">
-                <panel :icon="mdiHeartPulse" title="Health and counters" card-class="ace-page-health">
+                <panel :icon="mdiHeartPulse" title="Stato e contatori" card-class="ace-page-health">
                     <v-card-text class="pt-3">
                         <ace-health />
                     </v-card-text>
@@ -43,7 +43,7 @@
                 <panel
                     v-if="aceFirmwareDiag"
                     :icon="mdiChip"
-                    title="ACE firmware diagnostics"
+                    title="Diagnostica firmware ACE"
                     card-class="ace-page-fw-diag">
                     <v-card-text class="pt-3">
                         <ace-firmware-diag />
@@ -53,12 +53,12 @@
                 <panel :icon="mdiAllInclusive" title="Endless spool" card-class="ace-page-endless">
                     <v-card-text class="pt-3">
                         <v-chip small label :color="endlessOn ? 'success' : undefined" class="mb-2">
-                            {{ endlessOn ? `On · ${endlessMode}` : 'Off' }}
+                            {{ endlessOn ? `Attivo · ${aceStateLabel(endlessMode)}` : 'Spento' }}
                         </v-chip>
                         <ace-runout-groups show-empty />
                         <div v-if="endlessOn && !runoutOrderSupported" class="text-caption text--secondary">
-                            The match mode picks the next spool. Update the ACE driver to choose the order of identical
-                            spools.
+                            La modalità di abbinamento sceglie la bobina successiva. Aggiorna il driver ACE per
+                            scegliere l'ordine delle bobine identiche.
                         </div>
                     </v-card-text>
                 </panel>
@@ -70,15 +70,17 @@
                     card-class="ace-page-cutter">
                     <v-card-text class="d-flex flex-wrap pt-3 ace-page-actions">
                         <template v-if="aceHasCutter">
-                            <v-btn small outlined @click="aceUi.cutterWizard = true">Calibrate the cutter</v-btn>
-                            <v-btn small outlined :disabled="!aceCanMove" @click="testCutter">Test the cutter</v-btn>
+                            <v-btn small outlined @click="aceUi.cutterWizard = true">Calibra la taglierina</v-btn>
+                            <v-btn small outlined :disabled="!aceCanMove" @click="testCutter">
+                                Prova la taglierina
+                            </v-btn>
                         </template>
                         <template v-if="aceHasBasket">
                             <v-btn small outlined :disabled="!aceCanMove" @click="aceSend('SERVO_TEST ANGLE=90')">
-                                Basket open
+                                Apri cestino
                             </v-btn>
                             <v-btn small outlined :disabled="!aceCanMove" @click="aceSend('SERVO_TEST ANGLE=0')">
-                                Basket close
+                                Chiudi cestino
                             </v-btn>
                         </template>
                     </v-card-text>
@@ -94,6 +96,7 @@
 import { Component, Mixins } from 'vue-property-decorator'
 import { mdiAllInclusive, mdiChip, mdiContentCut, mdiDatabase, mdiHeartPulse, mdiTrayFull } from '@mdi/js'
 import AceMixin, { aceUi } from '@/components/mixins/ace'
+import { aceStateLabel } from '@/components/ace/aceLabels'
 import Panel from '@/components/ui/Panel.vue'
 import AceDialogs from '@/components/ace/AceDialogs.vue'
 import AceFirmwareDiag from '@/components/ace/AceFirmwareDiag.vue'
@@ -126,6 +129,7 @@ export default class PageAce extends Mixins(AceMixin) {
     mdiTrayFull = mdiTrayFull
 
     readonly aceUi = aceUi
+    readonly aceStateLabel = aceStateLabel
 
     get endlessOn(): boolean {
         return this.aceManager?.endless_spool_enabled === true
@@ -145,12 +149,16 @@ export default class PageAce extends Mixins(AceMixin) {
     }
 
     get toolsTitle(): string {
-        if (this.aceHasCutter && this.aceHasBasket) return 'Cutter and basket'
-        return this.aceHasCutter ? 'Cutter' : 'Purge basket'
+        if (this.aceHasCutter && this.aceHasBasket) return 'Taglierina e cestino'
+        return this.aceHasCutter ? 'Taglierina' : 'Cestino di spurgo'
     }
 
     testCutter(): void {
-        this.aceConfirm('Test the cutter', 'Move the toolhead to the cutter and cut the filament now?', 'CUT_TIP')
+        this.aceConfirm(
+            'Prova la taglierina',
+            'Portare il toolhead alla taglierina e tagliare ora il filamento?',
+            'CUT_TIP'
+        )
     }
 }
 </script>

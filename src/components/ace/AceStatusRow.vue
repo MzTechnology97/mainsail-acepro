@@ -2,7 +2,9 @@
     <div>
         <v-alert v-if="!aceEnabled" dense text type="info" class="mb-3">
             <div class="d-flex align-center flex-wrap">
-                <span class="mr-2">ACE Pro support is turned off. Tool changes and slot moves are ignored.</span>
+                <span class="mr-2">
+                    Supporto ACE Pro disattivato. Cambi tool e movimenti degli slot vengono ignorati.
+                </span>
                 <v-spacer />
                 <v-btn
                     v-if="aceEnablePinName"
@@ -10,7 +12,7 @@
                     color="primary"
                     :disabled="!klipperReadyForGui"
                     @click="aceSetPin(aceEnablePinName, true)">
-                    Turn on
+                    Attiva
                 </v-btn>
             </div>
         </v-alert>
@@ -18,9 +20,9 @@
         <div class="d-flex flex-wrap align-center">
             <v-chip small label :color="aceCurrentTool >= 0 ? 'primary' : undefined" class="mr-1 mb-1">
                 <v-icon x-small left>{{ mdiPrinter3dNozzle }}</v-icon>
-                {{ aceCurrentTool >= 0 ? `T${aceCurrentTool} loaded` : 'No tool loaded' }}
+                {{ aceCurrentTool >= 0 ? `T${aceCurrentTool} caricato` : 'Nessun tool caricato' }}
             </v-chip>
-            <v-chip v-if="positionLabel" small label outlined class="mr-1 mb-1">Filament: {{ positionLabel }}</v-chip>
+            <v-chip v-if="positionLabel" small label outlined class="mr-1 mb-1">Filamento: {{ positionLabel }}</v-chip>
             <v-chip
                 v-for="sensor in sensors"
                 :key="sensor.name"
@@ -32,7 +34,7 @@
                 {{ sensor.name }}: {{ sensor.label }}
             </v-chip>
             <v-chip v-if="endlessOn" small label outlined color="success" class="mr-1 mb-1">
-                Endless spool: {{ aceManager.endless_spool_match_mode || 'exact' }}
+                Endless spool: {{ aceStateLabel(aceManager.endless_spool_match_mode || 'exact') }}
             </v-chip>
             <v-chip
                 v-if="aceToolMapText"
@@ -42,11 +44,11 @@
                 :color="aceManager.tool_map_active ? 'primary' : undefined"
                 :close="!printerIsPrinting"
                 class="mr-1 mb-1"
-                :title="`Tool of the sliced file → ACE slot that prints it${
+                :title="`Tool nel file → slot ACE che lo stampa${
                     aceManager.tool_map_file ? ` (${aceManager.tool_map_file})` : ''
                 }`"
                 @click:close="aceSend('ACE_CLEAR_TOOL_MAP', 'ace_tool_map')">
-                Mapping: {{ aceToolMapText }}
+                Mappatura: {{ aceToolMapText }}
             </v-chip>
             <v-spacer />
             <v-btn
@@ -58,7 +60,7 @@
                 :disabled="!aceCanMove"
                 :loading="loadings.includes('ace_unload')"
                 @click="unload">
-                Unload T{{ aceCurrentTool }}
+                Scarica T{{ aceCurrentTool }}
             </v-btn>
         </div>
     </div>
@@ -68,17 +70,19 @@
 import { Component, Mixins } from 'vue-property-decorator'
 import { mdiPrinter3dNozzle } from '@mdi/js'
 import AceMixin from '@/components/mixins/ace'
+import { aceStateLabel } from '@/components/ace/aceLabels'
 
 const POSITION_LABELS: Record<string, string> = {
-    bowden: 'in bowden (unloaded)',
-    splitter: 'at splitter',
-    toolhead: 'at toolhead',
-    nozzle: 'in nozzle',
+    bowden: 'nel bowden (scaricato)',
+    splitter: 'allo splitter',
+    toolhead: 'al toolhead',
+    nozzle: "nell'ugello",
 }
 
 @Component
 export default class AceStatusRow extends Mixins(AceMixin) {
     mdiPrinter3dNozzle = mdiPrinter3dNozzle
+    readonly aceStateLabel = aceStateLabel
 
     get positionLabel(): string {
         // without [save_variables] the driver keeps the position to itself
@@ -93,7 +97,7 @@ export default class AceStatusRow extends Mixins(AceMixin) {
     get sensors(): { name: string; label: string; color?: string }[] {
         const describe = (name: string, value: boolean | null | undefined) => ({
             name,
-            label: value === true ? 'filament' : 'empty',
+            label: value === true ? 'filamento' : 'vuoto',
             color: value === true ? 'success' : 'grey',
             known: typeof value === 'boolean',
         })
@@ -107,7 +111,11 @@ export default class AceStatusRow extends Mixins(AceMixin) {
     }
 
     unload(): void {
-        this.aceConfirm('Unload tool', `Unload T${this.aceCurrentTool} back to the ACE?`, 'ACE_CHANGE_TOOL TOOL=-1')
+        this.aceConfirm(
+            'Scarica tool',
+            `Scaricare T${this.aceCurrentTool} riportandolo nell'ACE?`,
+            'ACE_CHANGE_TOOL TOOL=-1'
+        )
     }
 }
 </script>
