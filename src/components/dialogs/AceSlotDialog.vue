@@ -315,6 +315,15 @@
                     <v-icon left small>{{ mdiTrayRemove }}</v-icon>
                     Segna vuoto
                 </v-btn>
+                <v-btn
+                    v-if="canRescanRfid"
+                    text
+                    color="primary"
+                    :disabled="!klipperReadyForGui || printerIsPrinting || aceCurrentTool >= 0"
+                    @click="rescanRfid">
+                    <v-icon left small>{{ mdiNfcVariant }}</v-icon>
+                    Rileggi RFID
+                </v-btn>
                 <v-btn text color="primary" @click="mode = mode === 'library' ? 'manual' : 'library'">
                     <v-icon left small>{{ mode === 'library' ? mdiPencil : mdiDatabase }}</v-icon>
                     {{ mode === 'library' ? 'Inserimento manuale' : 'Dalla libreria' }}
@@ -694,6 +703,19 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
             'Segna slot vuoto',
             `Segnare T${this.tool} come vuoto? Vengono cancellati solo i dati del filamento salvati per lo slot.`,
             `ACE_SET_SLOT T=${this.tool} EMPTY=1`
+        )
+        this.close()
+    }
+
+    get canRescanRfid(): boolean {
+        return Boolean(this.unit.state.firmware_features?.fa_rfid_scan_jobs)
+    }
+
+    rescanRfid(): void {
+        this.aceConfirm(
+            'Rileggi RFID',
+            `Rileggere il tag RFID di T${this.tool}? L'ACE può muovere il filamento di 2 mm avanti e indietro. Il percorso verso la testina deve essere libero.`,
+            `ACE_SCAN_RFID INSTANCE=${this.unitIndex} SLOT=${this.slotIndex}`
         )
         this.close()
     }
