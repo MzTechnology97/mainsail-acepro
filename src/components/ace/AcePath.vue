@@ -152,7 +152,7 @@ export default class AcePath extends Mixins(AceMixin) {
             {
                 key: 'ace',
                 label: many && this.feedUnit ? `ACE ${this.feedUnit.index + 1}` : 'ACE',
-                value: loaded ? `T${loaded.slot.tool}` : '--',
+                value: loaded ? `Slot ${loaded.slot.index + 1}` : '--',
                 sub: loaded ? loaded.slot.material || this.aceSlotMaterial(loaded.slot) : undefined,
                 hint: loaded ? `T${loaded.slot.tool} alimenta la testina` : 'Nessuno slot ACE alimenta la testina',
                 on: !!loaded,

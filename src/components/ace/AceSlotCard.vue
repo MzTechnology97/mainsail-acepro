@@ -12,7 +12,7 @@
         :aria-label="`T${slotState.tool}: ${primary}`">
         <div class="ace-tile-head">
             <span class="ace-tile-badge" :title="`Slot ${slotState.index + 1}, tool T${slotState.tool}`">
-                T{{ slotState.tool }}
+                {{ slotState.index + 1 }}
             </span>
             <span v-if="active" class="ace-tile-active">Attivo</span>
             <span v-if="!empty" class="ace-tile-source" :title="source.hint">{{ source.label }}</span>
