@@ -188,6 +188,13 @@ export interface AceRunout {
     strategy: AceRunoutStrategy
 }
 
+export interface AceSpoolRemaining {
+    total_m: number
+    remaining_m: number
+    percent: number
+    source: 'klipper' | 'ace'
+}
+
 export interface AceManagerState {
     ace_instances?: number
     current_index?: number
@@ -201,6 +208,7 @@ export interface AceManagerState {
     tool_map_file?: string
     tool_map_active?: boolean
     external_spool?: Partial<AceSlot> & { tool: number } // K2-OpenHost: the slot after the last ACE slot
+    spool_remaining?: Record<string, AceSpoolRemaining> // by global tool, Klipper's estimate
     print_info?: AcePrintPlan // ACE_PRINT_INFO: the slot each tool of a file would get
     print_mapping?: AcePrintPlan // ACE_AUTO_TOOL_MAP at the last print start
     endless_chain?: Record<string, number[]>

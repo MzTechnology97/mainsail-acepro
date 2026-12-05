@@ -21,10 +21,10 @@
         <v-tooltip bottom>
             <template #activator="{ on, attrs }">
                 <div class="ace-spool" v-bind="attrs" v-on="on">
-                    <!-- shortcut: no remaining-filament data yet, so no percentage in the hole (K2 shows one). -->
                     <div class="ace-spool-ring" :style="empty ? {} : { backgroundColor: color }" />
                     <div class="ace-spool-hole">
-                        <span v-if="!empty" class="ace-spool-core" />
+                        <span v-if="!empty && remaining" class="ace-spool-pct">{{ Math.round(remaining.percent) }}%</span>
+                        <span v-else-if="!empty" class="ace-spool-core" />
                     </div>
                 </div>
             </template>
@@ -103,7 +103,7 @@ import { mdiEject, mdiNfc, mdiNfcVariant, mdiPencil, mdiPlay, mdiRefresh } from 
 import AceMixin from '@/components/mixins/ace'
 import { aceStateLabel } from '@/components/ace/aceLabels'
 import { aceColorOutline } from '@/plugins/aceHelpers'
-import { AceSlot, AceUnit } from '@/types/ace'
+import { AceSlot, AceSpoolRemaining, AceUnit } from '@/types/ace'
 
 @Component
 export default class AceSlotCard extends Mixins(AceMixin) {
@@ -185,9 +185,19 @@ export default class AceSlotCard extends Mixins(AceMixin) {
         return 'warning--text'
     }
 
+    /** Remaining filament of the spool (K2's rfid_percent), estimated by Klipper until the ACE reads it. */
+    get remaining(): AceSpoolRemaining | null {
+        return this.aceManager?.spool_remaining?.[String(this.slotState.tool)] ?? null
+    }
+
     get tooltip(): string {
         const slot = this.slotState
-        const parts = [`T${slot.tool}`, this.aceSlotMaterial(slot), slot.brand, slot.sku]
+        const left = this.remaining
+        const remaining = left
+            ? `${Math.round(left.remaining_m)} di ${Math.round(left.total_m)} m` +
+              (left.source === 'klipper' ? ' (stima Klipper)' : '')
+            : ''
+        const parts = [`T${slot.tool}`, this.aceSlotMaterial(slot), slot.brand, slot.sku, remaining]
         return parts.filter(Boolean).join(' · ')
     }
 
@@ -371,6 +381,13 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
 }
 
+.ace-spool-pct {
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+}
+
 .ace-tile-text {
     width: 100%;
     min-width: 0;
@@ -442,6 +459,10 @@ export default class AceSlotCard extends Mixins(AceMixin) {
 
     .ace-spool-hole {
         inset: 12px;
+    }
+
+    .ace-spool-pct {
+        font-size: 8px;
     }
 
     .ace-tile-text {
