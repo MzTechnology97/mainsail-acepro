@@ -191,7 +191,9 @@ export interface AceRunout {
 export interface AceSpoolRemaining {
     total_m: number
     remaining_m: number
+    remaining_g: number // from the material's generic density
     percent: number
+    length_source: 'tag' | 'profile' | 'weight' | 'material' | 'manual'
     source: 'klipper' | 'ace'
 }
 

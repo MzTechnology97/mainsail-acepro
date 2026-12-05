@@ -401,6 +401,16 @@
                                             hint="Filamento su una bobina nuova"
                                             persistent-hint
                                             :rules="[rules.nominalLength]" />
+                                        <v-text-field
+                                            v-model.number="form.nominal_weight_g"
+                                            dense
+                                            outlined
+                                            type="number"
+                                            step="50"
+                                            label="Peso netto (g)"
+                                            hint="Senza lunghezza: metri dal peso e dalla densità del materiale (vuoto = 1 kg)"
+                                            persistent-hint
+                                            :rules="[rules.nominalWeight]" />
                                     </div>
                                 </section>
 
@@ -796,6 +806,7 @@ interface FilamentForm {
     pressure_advance: number | null
     max_flow: number | null
     nominal_length_m: number | null
+    nominal_weight_g: number | null
     rfid_codes: string[]
     aliases: string[]
     spoolman_id: number | null
@@ -1057,6 +1068,7 @@ export default class AceFilamentManagerDialog extends Mixins(AceMixin) {
             pressure_advance: this.numberOrNull(this.form.pressure_advance),
             max_flow: this.numberOrNull(this.form.max_flow),
             nominal_length_m: this.numberOrNull(this.form.nominal_length_m),
+            nominal_weight_g: this.numberOrNull(this.form.nominal_weight_g),
             rfid_codes: this.form.rfid_codes,
             aliases: this.form.aliases,
             spoolman_id: this.numberOrNull(this.form.spoolman_id),
@@ -1107,6 +1119,8 @@ export default class AceFilamentManagerDialog extends Mixins(AceMixin) {
                 empty(value) || (Number(value) >= 0.1 && Number(value) <= 200) || 'Tra 0,1 e 200 mm³/s',
             nominalLength: (value: unknown) =>
                 empty(value) || (Number(value) >= 1 && Number(value) <= 10000) || 'Tra 1 e 10000 m',
+            nominalWeight: (value: unknown) =>
+                empty(value) || (Number(value) >= 1 && Number(value) <= 10000) || 'Tra 1 e 10000 g',
         }
     }
 
@@ -1130,6 +1144,7 @@ export default class AceFilamentManagerDialog extends Mixins(AceMixin) {
             rules.pressureAdvance(this.form.pressure_advance),
             rules.maxFlow(this.form.max_flow),
             rules.nominalLength(this.form.nominal_length_m),
+            rules.nominalWeight(this.form.nominal_weight_g),
             aceOrcaIdValid(this.form.orca_filament_id),
         ]
         return checks.every((check) => check === true)
@@ -1149,6 +1164,11 @@ export default class AceFilamentManagerDialog extends Mixins(AceMixin) {
             badges.push({
                 text: `${Number(filament.nominal_length_m).toFixed(0)} m`,
                 title: 'Lunghezza della bobina impostata nel profilo',
+            })
+        } else if (this.validNumber(filament.nominal_weight_g)) {
+            badges.push({
+                text: `${Number(filament.nominal_weight_g).toFixed(0)} g`,
+                title: 'Peso netto della bobina impostato nel profilo',
             })
         }
         const orca = aceOrcaBadge(filament, this.orcaPresets)
@@ -1457,6 +1477,7 @@ export default class AceFilamentManagerDialog extends Mixins(AceMixin) {
             pressure_advance: null,
             max_flow: null,
             nominal_length_m: null,
+            nominal_weight_g: null,
             rfid_codes: [],
             aliases: [],
             spoolman_id: null,
@@ -1490,6 +1511,7 @@ export default class AceFilamentManagerDialog extends Mixins(AceMixin) {
             pressure_advance: filament.pressure_advance ?? null,
             max_flow: filament.max_flow ?? null,
             nominal_length_m: filament.nominal_length_m ?? null,
+            nominal_weight_g: filament.nominal_weight_g ?? null,
             rfid_codes: [...(filament.rfid_codes ?? [])],
             aliases: [...(filament.aliases ?? [])],
             spoolman_id: filament.spoolman_id ?? null,
@@ -1560,6 +1582,7 @@ export default class AceFilamentManagerDialog extends Mixins(AceMixin) {
             pressure_advance: this.numberOrNull(this.form.pressure_advance),
             max_flow: this.numberOrNull(this.form.max_flow),
             nominal_length_m: this.numberOrNull(this.form.nominal_length_m),
+            nominal_weight_g: this.numberOrNull(this.form.nominal_weight_g),
             rfid_codes: this.form.rfid_codes,
             aliases: this.form.aliases,
             spoolman_id: this.numberOrNull(this.form.spoolman_id),

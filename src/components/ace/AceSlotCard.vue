@@ -194,7 +194,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
         const slot = this.slotState
         const left = this.remaining
         const remaining = left
-            ? `${Math.round(left.remaining_m)} di ${Math.round(left.total_m)} m` +
+            ? `${Math.round(left.remaining_m)} di ${Math.round(left.total_m)} m, ~${left.remaining_g} g` +
               (left.source === 'klipper' ? ' (stima Klipper)' : '')
             : ''
         const parts = [`T${slot.tool}`, this.aceSlotMaterial(slot), slot.brand, slot.sku, remaining]

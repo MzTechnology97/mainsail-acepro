@@ -320,6 +320,7 @@ export interface AceFilamentFields {
     pressure_advance?: number | null
     max_flow?: number | null
     nominal_length_m?: number | null
+    nominal_weight_g?: number | null
     rfid_codes?: string[]
     aliases?: string[]
     spoolman_id?: number | null
