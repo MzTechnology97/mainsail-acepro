@@ -346,12 +346,6 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .ace-tile--feeding .ace-spool-ring {
-        animation: none;
-    }
-}
-
 .ace-spool-hole {
     inset: 18px;
     display: flex;
