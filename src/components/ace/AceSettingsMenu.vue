@@ -182,6 +182,11 @@ export default class AceSettingsMenu extends Mixins(AceMixin) {
             label: 'ACE fermo durante lo scarico',
             hint: "L'estrusore forma la punta ed estrae il filamento da solo, poi l'ACE ritrae",
         },
+        {
+            name: 'slot_pa',
+            label: 'Pressure advance della bobina',
+            hint: 'Al caricamento usa il PA del filamento in libreria (altrimenti quello di printer.cfg); un PA nel G-code vince',
+        },
     ]
 
     get logic(): Record<string, boolean> | null {

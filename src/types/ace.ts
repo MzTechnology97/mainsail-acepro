@@ -200,6 +200,8 @@ export interface AceManagerState {
     tool_map?: Record<string, number>
     tool_map_file?: string
     tool_map_active?: boolean
+    print_info?: AcePrintPlan // ACE_PRINT_INFO: the slot each tool of a file would get
+    print_mapping?: AcePrintPlan // ACE_AUTO_TOOL_MAP at the last print start
     endless_chain?: Record<string, number[]>
     runout_order?: number[] // global tools, [] = automatic (slot order)
     runout_groups?: AceRunoutGroup[]
@@ -320,4 +322,25 @@ export interface AceSlotTarget {
     /** Position in its runout group when the user set the order. */
     runoutRank?: number | null
     loaded?: boolean
+}
+
+export interface AcePrintPlanTool {
+    tool: number
+    material: string
+    name: string
+    color: string
+    slot: number // global tool of the ACE slot (slot 4 = 3)
+    slot_material: string
+    slot_color: string
+    source: 'auto' | 'chosen' | 'replaced' | 'as_sliced' | 'blocked'
+    reason: string | null
+    color_differs: boolean
+}
+
+export interface AcePrintPlan {
+    filename?: string
+    tools?: AcePrintPlanTool[]
+    ok?: boolean
+    error?: string
+    has_slicer_data?: boolean
 }

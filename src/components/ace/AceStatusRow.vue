@@ -46,6 +46,15 @@
                 @click:close="aceSend('ACE_CLEAR_TOOL_MAP', 'ace_tool_map')">
                 Mappatura: {{ aceToolMapText }}
             </v-chip>
+            <v-chip
+                v-if="aceManager.print_mapping && aceManager.print_mapping.ok === false"
+                small
+                outlined
+                color="error"
+                :title="aceManager.print_mapping.filename">
+                <v-icon left small>{{ mdiAlertCircleOutline }}</v-icon>
+                Avvio bloccato: {{ aceManager.print_mapping.error }}
+            </v-chip>
             <template v-if="!hideUnload && aceCurrentTool >= 0">
                 <v-spacer />
                 <v-btn
