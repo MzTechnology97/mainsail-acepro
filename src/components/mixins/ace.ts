@@ -57,6 +57,13 @@ export default class AceMixin extends Mixins(BaseMixin) {
         return this.aceManager?.ace_pro_enabled === true
     }
 
+    /** The external spool (fed straight to the toolhead with the ACE off) as a slot, unit -1. */
+    get aceExternalSlot(): AceSlot | null {
+        const ext = this.aceManager?.external_spool
+        if (!ext || typeof ext.tool !== 'number') return null
+        return { ...ext, index: 0, tool: ext.tool, status: ext.status || 'empty' }
+    }
+
     get aceUnits(): AceUnit[] {
         const count = Math.max(1, Number(this.aceManager?.ace_instances) || 1)
         const units: AceUnit[] = []

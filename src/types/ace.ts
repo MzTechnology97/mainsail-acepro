@@ -200,6 +200,7 @@ export interface AceManagerState {
     tool_map?: Record<string, number>
     tool_map_file?: string
     tool_map_active?: boolean
+    external_spool?: Partial<AceSlot> & { tool: number } // K2-OpenHost: the slot after the last ACE slot
     print_info?: AcePrintPlan // ACE_PRINT_INFO: the slot each tool of a file would get
     print_mapping?: AcePrintPlan // ACE_AUTO_TOOL_MAP at the last print start
     endless_chain?: Record<string, number[]>

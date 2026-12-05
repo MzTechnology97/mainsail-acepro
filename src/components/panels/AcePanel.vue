@@ -42,6 +42,8 @@
             <div class="ace-units">
                 <template v-if="aceLayout === 'grid'">
                     <ace-unit-grid v-for="unit in aceUnits" :key="unit.index" :unit="unit" />
+                    <!-- shortcut: the external spool shows in the grid layout only; add it to strip/rack/table if used -->
+                    <ace-unit-grid v-if="aceExternalSlot" :unit="{ index: -1, state: {} }" />
                 </template>
                 <ace-strip v-else-if="aceLayout === 'strip'" />
                 <template v-else-if="aceLayout === 'rack'">

@@ -12,7 +12,7 @@
         :aria-label="`T${slotState.tool}: ${primary}`">
         <div class="ace-tile-head">
             <span class="ace-tile-badge" :title="`Slot ${slotState.index + 1}, tool T${slotState.tool}`">
-                {{ slotState.index + 1 }}
+                {{ external ? 'E' : slotState.index + 1 }}
             </span>
             <span v-if="active" class="ace-tile-active">Attivo</span>
             <span v-if="!empty" class="ace-tile-source" :title="source.hint">{{ source.label }}</span>
@@ -38,30 +38,32 @@
         </div>
 
         <div class="ace-tile-actions">
-            <v-btn
-                v-if="!active"
-                icon
-                small
-                color="primary"
-                :disabled="!aceCanMove || empty"
-                :loading="loadings.includes(`ace_load_${slotState.tool}`)"
-                :title="`Carica T${slotState.tool}`"
-                :aria-label="`Carica T${slotState.tool}`"
-                @click="aceSend(`T${slotState.tool}`, `ace_load_${slotState.tool}`)">
-                <v-icon small>{{ mdiPlay }}</v-icon>
-            </v-btn>
-            <v-btn
-                v-else
-                icon
-                small
-                color="warning"
-                :disabled="!aceCanUnload"
-                :loading="loadings.includes('ace_unload')"
-                :title="`Scarica T${slotState.tool}`"
-                :aria-label="`Scarica T${slotState.tool}`"
-                @click="aceUnloadCurrent">
-                <v-icon small>{{ mdiEject }}</v-icon>
-            </v-btn>
+            <template v-if="!external">
+                <v-btn
+                    v-if="!active"
+                    icon
+                    small
+                    color="primary"
+                    :disabled="!aceCanMove || empty"
+                    :loading="loadings.includes(`ace_load_${slotState.tool}`)"
+                    :title="`Carica T${slotState.tool}`"
+                    :aria-label="`Carica T${slotState.tool}`"
+                    @click="aceSend(`T${slotState.tool}`, `ace_load_${slotState.tool}`)">
+                    <v-icon small>{{ mdiPlay }}</v-icon>
+                </v-btn>
+                <v-btn
+                    v-else
+                    icon
+                    small
+                    color="warning"
+                    :disabled="!aceCanUnload"
+                    :loading="loadings.includes('ace_unload')"
+                    :title="`Scarica T${slotState.tool}`"
+                    :aria-label="`Scarica T${slotState.tool}`"
+                    @click="aceUnloadCurrent">
+                    <v-icon small>{{ mdiEject }}</v-icon>
+                </v-btn>
+            </template>
             <v-btn
                 v-if="unknownTag"
                 icon
@@ -81,7 +83,7 @@
                 <v-icon small>{{ rfid ? mdiNfc : mdiPencil }}</v-icon>
             </v-btn>
             <v-btn
-                v-if="canScan && !empty"
+                v-if="!external && canScan && !empty"
                 icon
                 small
                 :disabled="!aceCanRfidScan"
@@ -107,6 +109,7 @@ import { AceSlot, AceUnit } from '@/types/ace'
 export default class AceSlotCard extends Mixins(AceMixin) {
     @Prop({ type: Object, required: true }) readonly slotState!: AceSlot
     @Prop({ type: Object, required: true }) readonly unit!: AceUnit
+    @Prop({ type: Boolean, default: false }) readonly external!: boolean
 
     mdiEject = mdiEject
     mdiNfc = mdiNfc
@@ -116,6 +119,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     mdiRefresh = mdiRefresh
 
     get active(): boolean {
+        if (this.external) return !this.aceEnabled && !this.empty
         return this.slotState.tool === this.aceCurrentTool
     }
 

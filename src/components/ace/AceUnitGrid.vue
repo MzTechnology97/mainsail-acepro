@@ -2,11 +2,15 @@
     <!-- One ACE unit as a K2-OpenHost CFS unit section (.cfs-unit): header, 2x2 tiles, then the dryer. -->
     <section class="ace-unit" :class="{ 'ace-unit--offline': !aceUnitConnected(unit) }">
         <header class="ace-unit-header">
-            <span class="ace-unit-title" :title="deviceLabel">ACE {{ unit.index + 1 }}</span>
-            <v-chip x-small outlined :color="aceConnectionColor(unit)">
+            <span v-if="external" class="ace-unit-title">Bobina esterna</span>
+            <span v-else class="ace-unit-title" :title="deviceLabel">ACE {{ unit.index + 1 }}</span>
+            <v-chip v-if="external" x-small outlined :color="aceEnabled ? undefined : 'primary'">
+                {{ aceEnabled ? 'usata con ACE spento' : 'in uso: ACE spento' }}
+            </v-chip>
+            <v-chip v-else x-small outlined :color="aceConnectionColor(unit)">
                 {{ aceStateLabel(unit.state.connection_state) || 'nessun dato' }}
             </v-chip>
-            <span class="ace-unit-env" title="Temperatura e umidità della camera ACE">
+            <span v-if="!external" class="ace-unit-env" title="Temperatura e umidità della camera ACE">
                 <span>
                     <v-icon x-small>{{ mdiThermometer }}</v-icon>
                     {{ temperatureLabel }}
@@ -20,10 +24,15 @@
         <div v-if="deviceLabel" class="ace-unit-device">{{ deviceLabel }}</div>
 
         <div class="ace-slot-grid">
-            <ace-slot-card v-for="slot in slots" :key="slot.index" :slot-state="slot" :unit="unit" />
+            <ace-slot-card
+                v-for="slot in slots"
+                :key="slot.index"
+                :slot-state="slot"
+                :unit="unit"
+                :external="external" />
         </div>
 
-        <ace-dryer :unit="unit" class="ace-unit-dryer" />
+        <ace-dryer v-if="!external" :unit="unit" class="ace-unit-dryer" />
     </section>
 </template>
 
@@ -44,11 +53,18 @@ export default class AceUnitGrid extends Mixins(AceMixin) {
     mdiWaterPercent = mdiWaterPercent
     readonly aceStateLabel = aceStateLabel
 
+    /** unit index -1: the external spool section (K2-OpenHost shows it after the CFS units). */
+    get external(): boolean {
+        return this.unit.index < 0
+    }
+
     get slots(): AceSlot[] {
+        if (this.external) return this.aceExternalSlot ? [this.aceExternalSlot] : []
         return this.aceUnitSlots(this.unit)
     }
 
     get deviceLabel(): string {
+        if (this.external) return ''
         const state = this.unit.state
         return [state.model, state.firmware ? `fw ${state.firmware}` : undefined, state.usb_port]
             .filter(Boolean)

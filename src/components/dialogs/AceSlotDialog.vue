@@ -174,7 +174,7 @@
                         <v-alert v-if="error" dense text type="error" class="mb-3">{{ error }}</v-alert>
 
                         <!-- Motion ----------------------------------------------------------------------- -->
-                        <v-expansion-panels flat class="ace-sd-motion">
+                        <v-expansion-panels v-if="!external" flat class="ace-sd-motion">
                             <v-expansion-panel>
                                 <v-expansion-panel-header>Movimento filamento e feed assist</v-expansion-panel-header>
                                 <v-expansion-panel-content>
@@ -413,7 +413,12 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
         return this.aceUnits.find((u) => u.index === this.unitIndex) ?? { index: this.unitIndex, state: {} }
     }
 
+    get external(): boolean {
+        return this.unitIndex < 0
+    }
+
     get slotState(): AceSlot {
+        if (this.external) return this.aceExternalSlot ?? { index: 0, tool: -1, status: 'empty' }
         return this.aceUnitSlots(this.unit)[this.slotIndex]
     }
 
@@ -422,10 +427,11 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
     }
 
     get subtitle(): string {
-        const where =
-            this.aceUnits.length > 1
-                ? `ACE ${this.unitIndex + 1}, slot ${this.slotIndex + 1}`
-                : `slot ${this.slotIndex + 1}`
+        const where = this.external
+            ? 'bobina esterna (ACE spento)'
+            : this.aceUnits.length > 1
+              ? `ACE ${this.unitIndex + 1}, slot ${this.slotIndex + 1}`
+              : `slot ${this.slotIndex + 1}`
         return `T${this.tool} · ${where} · ${this.mode === 'library' ? 'assegnazione da libreria' : 'assegnazione manuale'}`
     }
 
