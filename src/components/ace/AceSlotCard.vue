@@ -21,7 +21,7 @@
         <v-tooltip bottom>
             <template #activator="{ on, attrs }">
                 <div class="ace-spool" v-bind="attrs" v-on="on">
-                    <div class="ace-spool-ring" :style="empty ? {} : { backgroundColor: color }" />
+                    <div class="ace-spool-ring" :style="ringStyle" />
                     <div class="ace-spool-hole">
                         <span v-if="!empty && remaining" class="ace-spool-pct">{{ Math.round(remaining.percent) }}%</span>
                         <span v-else-if="!empty" class="ace-spool-core" />
@@ -34,6 +34,7 @@
         <div class="ace-tile-text">
             <div class="ace-tile-material" :title="primary">{{ primary }}</div>
             <div class="ace-tile-meta" :title="secondary">{{ secondary }}</div>
+            <div v-if="remainingText" class="ace-tile-remaining">{{ remainingText }}</div>
             <div class="ace-tile-status" :class="statusClass" :title="statusLine">{{ statusLine }}</div>
         </div>
 
@@ -188,6 +189,23 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     /** Remaining filament of the spool (K2's rfid_percent), estimated by Klipper until the ACE reads it. */
     get remaining(): AceSpoolRemaining | null {
         return this.aceManager?.spool_remaining?.[String(this.slotState.tool)] ?? null
+    }
+
+    /** The coloured sector is the filament still on the spool (K2-OpenHost spoolRingStyle). */
+    get ringStyle(): Record<string, string> {
+        if (this.empty) return {}
+        const left = this.remaining
+        if (!left || !Number.isFinite(left.percent)) return { background: this.color }
+        const degrees = Math.max(0, Math.min(100, left.percent)) * 3.6
+        return {
+            background: `conic-gradient(${this.color} 0deg ${degrees}deg, rgba(128, 128, 128, 0.28) ${degrees}deg 360deg)`,
+        }
+    }
+
+    get remainingText(): string {
+        const left = this.remaining?.remaining_m
+        if (this.empty || typeof left !== 'number' || !Number.isFinite(left)) return ''
+        return `${left.toFixed(left < 10 ? 1 : 0)} m rimasti`
     }
 
     get tooltip(): string {
@@ -348,9 +366,13 @@ export default class AceSlotCard extends Mixins(AceMixin) {
         0 0 0 2px var(--ace-slot-outline, transparent);
 }
 
-/* Feed assist on this slot: a light sector turns on the spool. */
-.ace-tile--feeding .ace-spool-ring {
-    background-image: conic-gradient(transparent 0deg 320deg, rgba(255, 255, 255, 0.35) 320deg 360deg);
+/* Feed assist on this slot: a light sector turns over the spool (its own layer, so the remaining sector stays put). */
+.ace-tile--feeding .ace-spool-ring::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(transparent 0deg 320deg, rgba(255, 255, 255, 0.35) 320deg 360deg);
     animation: ace-spool-spin 3s linear infinite;
 }
 
@@ -382,10 +404,16 @@ export default class AceSlotCard extends Mixins(AceMixin) {
 }
 
 .ace-spool-pct {
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 1;
     color: #fff;
+    font-size: 0.7rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.ace-tile-remaining {
+    margin-top: 2px;
+    font-size: 0.74rem;
+    font-weight: 600;
 }
 
 .ace-tile-text {
@@ -462,7 +490,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     }
 
     .ace-spool-pct {
-        font-size: 8px;
+        font-size: 0.58rem;
     }
 
     .ace-tile-text {
