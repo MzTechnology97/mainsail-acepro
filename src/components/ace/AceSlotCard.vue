@@ -220,16 +220,16 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     }
 
     get remainingText(): string {
-        const left = this.remaining?.remaining_m
+        const left = this.remaining?.remaining_g
         if (this.empty || typeof left !== 'number' || !Number.isFinite(left)) return ''
-        return `${left.toFixed(left < 10 ? 1 : 0)} m rimasti`
+        return `${Math.round(left)} g rimasti`
     }
 
     get tooltip(): string {
         const slot = this.slotState
         const left = this.remaining
         const remaining = left
-            ? `${Math.round(left.remaining_m)} di ${Math.round(left.total_m)} m, ~${left.remaining_g} g` +
+            ? `~${left.remaining_g} g, ${Math.round(left.remaining_m)} di ${Math.round(left.total_m)} m` +
               (left.source === 'klipper' ? ' (stima Klipper)' : '')
             : ''
         const parts = [`T${slot.tool}`, this.aceSlotMaterial(slot), slot.brand, slot.sku, remaining]
