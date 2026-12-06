@@ -400,7 +400,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
 }
 
 .ace-spool-hole {
-    inset: 14px;
+    inset: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -424,7 +424,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
 
 .ace-spool-pct {
     color: #fff;
-    font-size: 0.8rem;
+    font-size: 0.72rem;
     font-weight: 800;
     line-height: 1;
     text-shadow: 0 0 2px #000, 0 0 2px #000; /* readable where it touches a light ring */
@@ -506,11 +506,11 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     }
 
     .ace-spool-hole {
-        inset: 11px; /* room for "100%" */
+        inset: 12px; /* room for "100%" */
     }
 
     .ace-spool-pct {
-        font-size: 0.66rem;
+        font-size: 0.6rem;
     }
 
     .ace-tile-text {
