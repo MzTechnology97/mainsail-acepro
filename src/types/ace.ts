@@ -195,6 +195,7 @@ export interface AceSpoolRemaining {
     percent: number
     length_source: 'tag' | 'profile' | 'weight' | 'material' | 'manual'
     source: 'klipper' | 'ace'
+    calibrated?: '' | 'rotation' | 'manual' // how the remaining is known; '' = counted from a full spool
 }
 
 export interface AceManagerState {

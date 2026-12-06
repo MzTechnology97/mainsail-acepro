@@ -171,6 +171,34 @@
                                 <ace-color-picker v-model="color" label="Colore di questa bobina" />
                             </section>
                         </template>
+
+                        <!-- Remaining filament ---------------------------------------------------------- -->
+                        <section v-if="!empty && !external" class="ace-sd-section">
+                            <h3>Filamento rimanente</h3>
+                            <div class="d-flex align-center">
+                                <v-text-field
+                                    v-model.number="remainingGrams"
+                                    type="number"
+                                    min="0"
+                                    max="10000"
+                                    step="10"
+                                    suffix="g"
+                                    dense
+                                    outlined
+                                    hide-details
+                                    label="Grammi sulla bobina"
+                                    @keydown.enter="setRemaining" />
+                                <v-btn
+                                    outlined
+                                    color="primary"
+                                    class="ml-3"
+                                    :disabled="!validRemaining || !klipperReadyForGui"
+                                    @click="setRemaining">
+                                    Imposta
+                                </v-btn>
+                            </div>
+                            <div class="ace-sd-hint">{{ remainingHint }}</div>
+                        </section>
                         <v-alert v-if="error" dense text type="error" class="mb-3">{{ error }}</v-alert>
 
                         <!-- Motion ----------------------------------------------------------------------- -->
@@ -355,7 +383,7 @@ import {
 import AceMixin from '@/components/mixins/ace'
 import AceColorPicker from '@/components/ace/AceColorPicker.vue'
 import AceFilamentCard, { AceFilamentCardBadge, AceFilamentCardData } from '@/components/ace/AceFilamentCard.vue'
-import { AceFilament, AceSlot, AceUnit } from '@/types/ace'
+import { AceFilament, AceSlot, AceSpoolRemaining, AceUnit } from '@/types/ace'
 import {
     ACE_MATERIALS,
     aceDefaultTemp,
@@ -405,6 +433,7 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
     manualMaterial = 'PLA'
     manualTemp = 210
     manualPreset = ''
+    remainingGrams: number | null = null
     error = ''
     moveLength = 50
     moveSpeed = 25
@@ -625,7 +654,36 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
         const temp = Number(slot.temp)
         this.manualTemp = known && temp >= 1 && temp <= 300 ? temp : aceDefaultTemp(this.manualMaterial)
         this.manualPreset = !assigned && slot.custom_name && slot.custom_name !== slot.material ? slot.custom_name : ''
+        this.remainingGrams = this.remaining ? this.remaining.remaining_g : null
         this.error = ''
+    }
+
+    // Remaining filament ----------------------------------------------------------------------------------------
+
+    get remaining(): AceSpoolRemaining | null {
+        return this.aceManager?.spool_remaining?.[String(this.tool)] ?? null
+    }
+
+    get validRemaining(): boolean {
+        const g = this.remainingGrams
+        return typeof g === 'number' && Number.isFinite(g) && g >= 0 && g <= 10000
+    }
+
+    get remainingHint(): string {
+        const left = this.remaining
+        if (left) {
+            const how = left.calibrated === 'rotation' ? 'misurata in stampa' : left.calibrated ? 'impostata a mano' : 'stima'
+            return `Ora ${left.remaining_g} g · ${Math.round(left.percent)} % · ${left.remaining_m} m (${how}).`
+        }
+        if (this.rfid) {
+            return 'Bobina con tag: la % compare quando Klipper la misura durante una stampa, oppure impostala qui.'
+        }
+        return 'Le bobine senza tag ripartono dal 100 % a ogni reinserimento.'
+    }
+
+    setRemaining(): void {
+        if (!this.validRemaining) return
+        this.aceSend(`ACE_SPOOL_NEW T=${this.tool} REMAINING_G=${Math.round(this.remainingGrams ?? 0)}`, `ace_spool_${this.tool}`)
     }
 
     save(): void {
