@@ -206,8 +206,16 @@ export default class AceSlotCard extends Mixins(AceMixin) {
         const left = this.remaining
         if (!left || !Number.isFinite(left.percent)) return { background: this.color }
         const degrees = Math.max(0, Math.min(100, left.percent)) * 3.6
+        // used part: a solid track a step above the hub; a thin line marks where the filament ends
+        const track = this.$vuetify.theme.dark ? '#3d3d3d' : '#c8c8c8'
+        if (degrees <= 0 || degrees >= 360) {
+            return { background: degrees > 0 ? this.color : track }
+        }
+        const line = this.edge
         return {
-            background: `conic-gradient(${this.color} 0deg ${degrees}deg, rgba(128, 128, 128, 0.28) ${degrees}deg 360deg)`,
+            background:
+                `conic-gradient(${line} 0deg 1.5deg, ${this.color} 1.5deg ${degrees}deg, ` +
+                `${line} ${degrees}deg ${degrees + 1.5}deg, ${track} ${degrees + 1.5}deg 360deg)`,
         }
     }
 
@@ -392,7 +400,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
 }
 
 .ace-spool-hole {
-    inset: 18px;
+    inset: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -416,7 +424,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
 
 .ace-spool-pct {
     color: #fff;
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     font-weight: 800;
     line-height: 1;
     text-shadow: 0 0 2px #000, 0 0 2px #000; /* readable where it touches a light ring */
@@ -492,17 +500,17 @@ export default class AceSlotCard extends Mixins(AceMixin) {
 
     .ace-spool {
         grid-area: spool;
-        width: 46px;
-        height: 46px;
+        width: 52px;
+        height: 52px;
         margin: 0;
     }
 
     .ace-spool-hole {
-        inset: 10px; /* room for "100%" */
+        inset: 11px; /* room for "100%" */
     }
 
     .ace-spool-pct {
-        font-size: 0.58rem;
+        font-size: 0.66rem;
     }
 
     .ace-tile-text {
