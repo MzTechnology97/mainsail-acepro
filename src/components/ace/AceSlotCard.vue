@@ -8,7 +8,7 @@
             'ace-tile--warning': unknownTag,
             'ace-tile--feeding': feeding,
         }"
-        :style="{ '--ace-slot-color': color, '--ace-slot-outline': outline }"
+        :style="{ '--ace-slot-color': color, '--ace-slot-outline': outline, '--ace-slot-edge': edge, '--ace-spool-rim': rim }"
         :aria-label="`T${slotState.tool}: ${primary}`">
         <div class="ace-tile-head">
             <span class="ace-tile-badge" :title="`Slot ${slotState.index + 1}, tool T${slotState.tool}`">
@@ -103,7 +103,7 @@ import { Component, Mixins, Prop } from 'vue-property-decorator'
 import { mdiEject, mdiNfc, mdiNfcVariant, mdiPencil, mdiPlay, mdiRefresh } from '@mdi/js'
 import AceMixin from '@/components/mixins/ace'
 import { aceStateLabel } from '@/components/ace/aceLabels'
-import { aceColorOutline } from '@/plugins/aceHelpers'
+import { aceColorEdge, aceColorOutline } from '@/plugins/aceHelpers'
 import { AceSlot, AceSpoolRemaining, AceUnit } from '@/types/ace'
 
 @Component
@@ -138,6 +138,15 @@ export default class AceSlotCard extends Mixins(AceMixin) {
 
     get outline(): string {
         return aceColorOutline(this.color)
+    }
+
+    get edge(): string {
+        return aceColorEdge(this.color)
+    }
+
+    /** Rim around the whole spool, against the theme: any filament colour keeps a visible edge. */
+    get rim(): string {
+        return this.$vuetify.theme.dark ? 'rgba(255, 255, 255, 0.32)' : 'rgba(0, 0, 0, 0.3)'
     }
 
     get rfid(): boolean {
@@ -362,8 +371,8 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     border: 0;
     box-shadow:
         0 2px 8px rgba(0, 0, 0, 0.35),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.18),
-        0 0 0 2px var(--ace-slot-outline, transparent);
+        inset 0 0 0 1px var(--ace-slot-edge, rgba(255, 255, 255, 0.18)),
+        0 0 0 2px var(--ace-spool-rim, transparent);
 }
 
 /* Feed assist on this slot: a light sector turns over the spool (its own layer, so the remaining sector stays put). */
@@ -388,7 +397,9 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     align-items: center;
     justify-content: center;
     background: rgba(20, 20, 20, 0.88);
-    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+    box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.5),
+        0 0 0 1px var(--ace-slot-edge, transparent);
 }
 
 .ace-tile--empty .ace-spool-hole {
@@ -408,6 +419,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     font-size: 0.7rem;
     font-weight: 800;
     line-height: 1;
+    text-shadow: 0 0 2px #000, 0 0 2px #000; /* readable where it touches a light ring */
 }
 
 .ace-tile-remaining {
@@ -486,7 +498,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
     }
 
     .ace-spool-hole {
-        inset: 12px;
+        inset: 10px; /* room for "100%" */
     }
 
     .ace-spool-pct {

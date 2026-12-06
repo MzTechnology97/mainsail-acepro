@@ -146,17 +146,27 @@ export function aceSlotColor(slot: Pick<AceSlot, 'status' | 'color'>): string {
     return aceRgbToHex(slot.color)
 }
 
-/** Contrast outline so a black or white filament stays visible on any theme (K2 OpenHost colorOutline). */
-export function aceColorOutline(color: string): string {
+/** Relative luminance (WCAG) of a #rrggbb colour; grey when it is not one. */
+function aceColorLuminance(color: string): number {
     const hex = /^#[0-9a-f]{6}$/i.test(color) ? color.slice(1) : '808080'
     const [r, g, b] = [0, 2, 4].map((offset) => {
         const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255
         return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
     })
-    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** Contrast outline so a black or white filament stays visible on any theme (K2 OpenHost colorOutline). */
+export function aceColorOutline(color: string): string {
+    const luminance = aceColorLuminance(color)
     if (luminance < 0.03) return 'rgba(255, 255, 255, 0.45)'
     if (luminance > 0.8) return 'rgba(0, 0, 0, 0.35)'
     return 'transparent'
+}
+
+/** Thin line on a spool's own edges: dark on light filaments (white, cream, pastel), light on the others. */
+export function aceColorEdge(color: string): string {
+    return aceColorLuminance(color) > 0.45 ? 'rgba(0, 0, 0, 0.55)' : 'rgba(255, 255, 255, 0.18)'
 }
 
 export function aceSlotMaterial(slot: Pick<AceSlot, 'status' | 'material' | 'custom_name'>): string {
