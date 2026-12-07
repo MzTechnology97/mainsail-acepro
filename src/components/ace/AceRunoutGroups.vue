@@ -97,7 +97,7 @@
                             icon
                             small
                             :disabled="position === 0"
-                            :aria-label="`Usa T${tool} prima`"
+                            :aria-label="`Usa ${step(tool).label} prima`"
                             @click="move(position, -1)">
                             <v-icon small>{{ mdiArrowUp }}</v-icon>
                         </v-btn>
@@ -105,7 +105,7 @@
                             icon
                             small
                             :disabled="position === draft.length - 1"
-                            :aria-label="`Usa T${tool} dopo`"
+                            :aria-label="`Usa ${step(tool).label} dopo`"
                             @click="move(position, 1)">
                             <v-icon small>{{ mdiArrowDown }}</v-icon>
                         </v-btn>
@@ -217,7 +217,7 @@ export default class AceRunoutGroups extends Mixins(AceMixin) {
         const where = entry && many ? ` (ACE ${entry.unit.index + 1})` : ''
         return {
             tool,
-            label: `T${tool}`,
+            label: entry ? `Slot ${entry.slot.index + 1}` : `T${tool}`,
             title: entry ? `${aceSlotMaterial(entry.slot)}${where}` : '',
             color: entry ? aceSlotColor(entry.slot) : '#888888',
             loaded: tool === this.aceCurrentTool,
