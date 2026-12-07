@@ -22,7 +22,7 @@
                         class="ace-strip__dot"
                         :class="{ 'ace-strip__dot--empty': aceSlotIsEmpty(slot) }"
                         :style="dotStyle(slot)" />
-                    <div class="text-body-2 ace-strip__tool">T{{ slot.tool }}</div>
+                    <div class="text-body-2 ace-strip__tool">{{ aceToolLabel(slot.tool) }}</div>
                 </div>
             </div>
         </div>
@@ -122,7 +122,7 @@ export default class AceStrip extends Mixins(AceMixin) {
         const slot = this.selectedEntry?.slot
         if (!slot) return ''
         const temp = !this.selectedEmpty && slot.temp ? ` · ${slot.temp}°C` : ''
-        return `T${slot.tool} · ${this.selectedEmpty ? 'Vuoto' : this.aceSlotMaterial(slot)}${temp}`
+        return `${this.aceToolLabel(slot.tool)} · ${this.selectedEmpty ? 'Vuoto' : this.aceSlotMaterial(slot)}${temp}`
     }
 
     get dryingCount(): number {
@@ -155,8 +155,8 @@ export default class AceStrip extends Mixins(AceMixin) {
     }
 
     tooltip(slot: AceSlot): string {
-        if (this.aceSlotIsEmpty(slot)) return `T${slot.tool} · vuoto`
-        return `T${slot.tool} · ${this.aceSlotMaterial(slot)}${slot.temp ? ` · ${slot.temp}°C` : ''}`
+        if (this.aceSlotIsEmpty(slot)) return `${this.aceToolLabel(slot.tool)} · vuoto`
+        return `${this.aceToolLabel(slot.tool)} · ${this.aceSlotMaterial(slot)}${slot.temp ? ` · ${slot.temp}°C` : ''}`
     }
 }
 </script>

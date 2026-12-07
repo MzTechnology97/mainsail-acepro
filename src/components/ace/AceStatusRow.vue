@@ -24,7 +24,7 @@
             </v-chip>
             <v-chip small outlined :color="aceCurrentTool >= 0 ? 'primary' : undefined">
                 <v-icon left small>{{ mdiPrinter3dNozzle }}</v-icon>
-                {{ aceCurrentTool >= 0 ? `T${aceCurrentTool} caricato` : 'Nessun tool caricato' }}
+                {{ aceCurrentTool >= 0 ? `${aceToolLabel(aceCurrentTool)} caricato` : 'Nessun tool caricato' }}
             </v-chip>
             <v-chip v-if="positionLabel" small outlined>Filamento: {{ positionLabel }}</v-chip>
             <v-chip v-for="sensor in sensors" :key="sensor.name" small outlined :color="sensor.color">
@@ -64,7 +64,7 @@
                     :disabled="!aceCanUnload"
                     :loading="loadings.includes('ace_unload')"
                     @click="aceUnloadCurrent">
-                    Scarica T{{ aceCurrentTool }}
+                    Scarica {{ aceToolLabel(aceCurrentTool) }}
                 </v-btn>
             </template>
         </div>

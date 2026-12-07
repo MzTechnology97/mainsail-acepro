@@ -216,7 +216,7 @@
                                             color="primary"
                                             :disabled="!aceCanMove || empty"
                                             @click="run(`T${tool}`, true)">
-                                            Carica T{{ tool }}
+                                            Carica {{ aceToolLabel(tool) }}
                                         </v-btn>
                                         <v-btn
                                             v-else
@@ -224,7 +224,7 @@
                                             color="warning"
                                             :disabled="!aceCanMove"
                                             @click="run('ACE_CHANGE_TOOL TOOL=-1', true)">
-                                            Scarica T{{ tool }}
+                                            Scarica {{ aceToolLabel(tool) }}
                                         </v-btn>
                                         <v-btn
                                             small
@@ -461,7 +461,7 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
             : this.aceUnits.length > 1
               ? `ACE ${this.unitIndex + 1}, slot ${this.slotIndex + 1}`
               : `slot ${this.slotIndex + 1}`
-        return `T${this.tool} · ${where} · ${this.mode === 'library' ? 'assegnazione da libreria' : 'assegnazione manuale'}`
+        return `${this.aceToolLabel(this.tool)} · ${where} · ${this.mode === 'library' ? 'assegnazione da libreria' : 'assegnazione manuale'}`
     }
 
     get empty(): boolean {
@@ -765,7 +765,7 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
     markEmpty(): void {
         this.aceConfirm(
             'Segna slot vuoto',
-            `Segnare T${this.tool} come vuoto? Vengono cancellati solo i dati del filamento salvati per lo slot.`,
+            `Segnare ${this.aceToolLabel(this.tool)} come vuoto? Vengono cancellati solo i dati del filamento salvati per lo slot.`,
             `ACE_SET_SLOT T=${this.tool} EMPTY=1`
         )
         this.close()
@@ -778,7 +778,7 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
     rescanRfid(): void {
         this.aceConfirm(
             'Rileggi RFID',
-            `Rileggere il tag RFID di T${this.tool}? La lettura avviene a filamento fermo; la stampante non deve essere in stampa.`,
+            `Rileggere il tag RFID di ${this.aceToolLabel(this.tool)}? La lettura avviene a filamento fermo; la stampante non deve essere in stampa.`,
             `ACE_SCAN_RFID INSTANCE=${this.unitIndex} SLOT=${this.slotIndex}`
         )
         this.close()
@@ -787,7 +787,7 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
     fullUnload(): void {
         this.aceConfirm(
             "Ritira nell'ACE",
-            `Ritirare T${this.tool} fino in fondo nell'ACE, finché lo slot risulta vuoto?`,
+            `Ritirare ${this.aceToolLabel(this.tool)} fino in fondo nell'ACE, finché lo slot risulta vuoto?`,
             `ACE_FULL_UNLOAD TOOL=${this.tool}`
         )
         this.close()

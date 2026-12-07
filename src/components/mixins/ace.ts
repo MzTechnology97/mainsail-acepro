@@ -78,15 +78,22 @@ export default class AceMixin extends Mixins(BaseMixin) {
         return this.aceUnits.flatMap((unit) => this.aceUnitSlots(unit).map((slot) => ({ unit, slot })))
     }
 
+    /** User-facing name of an ACE tool: its slot (1-based), not the T number. */
+    aceToolLabel(tool: number | null | undefined): string {
+        const entry = this.aceAllSlots.find(({ slot }) => slot.tool === tool)
+        if (!entry) return `T${tool}`
+        const slot = `Slot ${entry.slot.index + 1}`
+        return this.aceUnits.length > 1 ? `ACE ${entry.unit.index + 1} ${slot}` : slot
+    }
+
     get aceSlotTargets(): AceSlotTarget[] {
-        const many = this.aceUnits.length > 1
-        return this.aceAllSlots.map(({ unit, slot }) => {
+        return this.aceAllSlots.map(({ slot }) => {
             const empty = aceSlotIsEmpty(slot)
             const material = aceSlotMaterial(slot)
             const temp = slot.temp && !empty ? ` · ${slot.temp}°C` : ''
             return {
                 tool: slot.tool,
-                text: `T${slot.tool} · ${empty ? 'vuoto' : material}${temp}${many ? ` (ACE ${unit.index + 1})` : ''}`,
+                text: `${this.aceToolLabel(slot.tool)} · ${empty ? 'vuoto' : material}${temp}`,
                 color: aceSlotColor(slot),
                 type: empty ? '' : slot.material || material,
                 disabled: empty,

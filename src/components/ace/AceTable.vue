@@ -29,7 +29,7 @@
                     v-for="slot in aceUnitSlots(unit)"
                     :key="`slot-${unit.index}-${slot.index}`"
                     :class="{ 'ace-table__row--active': slot.tool === aceCurrentTool }">
-                    <td class="font-weight-bold">T{{ slot.tool }}</td>
+                    <td class="font-weight-bold">{{ aceToolLabel(slot.tool) }}</td>
                     <td>
                         <div
                             class="ace-table__dot"

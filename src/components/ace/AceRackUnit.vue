@@ -27,7 +27,7 @@
                 @keydown.enter="aceOpenSlot(unit.index, slot.index)">
                 <title>{{ tooltip(slot) }}</title>
                 <rect x="4" :y="8 + slot.index * 58" width="344" height="52" rx="10" class="ace-rack__tray" />
-                <text x="14" :y="40 + slot.index * 58" class="ace-rack__tool">T{{ slot.tool }}</text>
+                <text x="14" :y="40 + slot.index * 58" class="ace-rack__tool">{{ aceToolLabel(slot.tool) }}</text>
 
                 <!-- filament from the spool to the common tube -->
                 <path
@@ -91,7 +91,7 @@ export default class AceRackUnit extends Mixins(AceMixin) {
 
     tooltip(slot: AceSlot): string {
         const what = this.aceSlotIsEmpty(slot) ? 'vuoto' : this.aceSlotMaterial(slot)
-        return `T${slot.tool} · ${what} — clicca per modificare o spostare`
+        return `${this.aceToolLabel(slot.tool)} · ${what} — clicca per modificare o spostare`
     }
 }
 </script>

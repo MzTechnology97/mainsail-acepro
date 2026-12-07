@@ -33,7 +33,7 @@
                                 class="ml-2"
                                 :disabled="!klipperReadyForGui || aceToolchangeActive"
                                 @click="toggleAssist(unit)">
-                                {{ assistOn(unit) ? 'Ferma' : 'Avvia' }} su T{{ assistTool(unit) }}
+                                {{ assistOn(unit) ? 'Ferma' : 'Avvia' }} su {{ aceToolLabel(assistTool(unit)) }}
                             </v-btn>
                         </td>
                     </tr>
@@ -505,7 +505,7 @@ export default class AceFirmwareDiag extends Mixins(AceMixin) {
         }
         this.aceConfirm(
             'Ferma feed assist',
-            `Durante la stampa, senza feed assist l'estrusore tira T${tool} da solo lungo tutto il tubo: può sottoestrudere e far scattare un sensore di groviglio. Fermarlo?`,
+            `Durante la stampa, senza feed assist l'estrusore tira ${this.aceToolLabel(tool)} da solo lungo tutto il tubo: può sottoestrudere e far scattare un sensore di groviglio. Fermarlo?`,
             gcode
         )
     }

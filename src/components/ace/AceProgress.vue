@@ -58,8 +58,8 @@ export default class AceProgress extends Mixins(AceMixin) {
     get steps(): AceStep[] {
         const reported = this.aceManager?.toolchange_steps
         const ids = Array.isArray(reported) && reported.length ? reported : ['heat', 'cut', 'retract']
-        const from = this.aceCurrentTool >= 0 ? `T${this.aceCurrentTool}` : 'filamento'
-        const to = this.target >= 0 ? `T${this.target}` : 'filamento'
+        const from = this.aceCurrentTool >= 0 ? this.aceToolLabel(this.aceCurrentTool) : 'filamento'
+        const to = this.target >= 0 ? this.aceToolLabel(this.target) : 'filamento'
         const names: Record<string, [string, string]> = {
             heat: ['Riscalda', "Riscaldamento dell'ugello"],
             cut: ['Taglio', 'Taglio del filamento'],
@@ -73,11 +73,11 @@ export default class AceProgress extends Mixins(AceMixin) {
     }
 
     get fromLabel(): string {
-        return this.aceCurrentTool >= 0 ? `T${this.aceCurrentTool}` : 'vuoto'
+        return this.aceCurrentTool >= 0 ? this.aceToolLabel(this.aceCurrentTool) : 'vuoto'
     }
 
     get toLabel(): string {
-        return this.target >= 0 ? `T${this.target}` : 'scarica'
+        return this.target >= 0 ? this.aceToolLabel(this.target) : 'scarica'
     }
 
     get stageIndex(): number {

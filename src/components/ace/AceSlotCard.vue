@@ -9,9 +9,9 @@
             'ace-tile--feeding': feeding,
         }"
         :style="{ '--ace-slot-color': color, '--ace-slot-outline': outline, '--ace-slot-edge': edge, '--ace-spool-rim': rim }"
-        :aria-label="`T${slotState.tool}: ${primary}`">
+        :aria-label="`${aceToolLabel(slotState.tool)}: ${primary}`">
         <div class="ace-tile-head">
-            <span class="ace-tile-badge" :title="`Slot ${slotState.index + 1}, tool T${slotState.tool}`">
+            <span class="ace-tile-badge" :title="`Slot ${slotState.index + 1}`">
                 {{ external ? 'E' : slotState.index + 1 }}
             </span>
             <span v-if="active" class="ace-tile-active">Attivo</span>
@@ -47,8 +47,8 @@
                     color="primary"
                     :disabled="!aceCanMove || empty"
                     :loading="loadings.includes(`ace_load_${slotState.tool}`)"
-                    :title="`Carica T${slotState.tool}`"
-                    :aria-label="`Carica T${slotState.tool}`"
+                    :title="`Carica ${aceToolLabel(slotState.tool)}`"
+                    :aria-label="`Carica ${aceToolLabel(slotState.tool)}`"
                     @click="aceSend(`T${slotState.tool}`, `ace_load_${slotState.tool}`)">
                     <v-icon small>{{ mdiPlay }}</v-icon>
                 </v-btn>
@@ -59,8 +59,8 @@
                     color="warning"
                     :disabled="!aceCanUnload"
                     :loading="loadings.includes('ace_unload')"
-                    :title="`Scarica T${slotState.tool}`"
-                    :aria-label="`Scarica T${slotState.tool}`"
+                    :title="`Scarica ${aceToolLabel(slotState.tool)}`"
+                    :aria-label="`Scarica ${aceToolLabel(slotState.tool)}`"
                     @click="aceUnloadCurrent">
                     <v-icon small>{{ mdiEject }}</v-icon>
                 </v-btn>
@@ -89,8 +89,8 @@
                 small
                 :disabled="!aceCanRfidScan"
                 :loading="scanning"
-                :title="`Rileggi RFID di T${slotState.tool}`"
-                :aria-label="`Rileggi RFID di T${slotState.tool}`"
+                :title="`Rileggi RFID di ${aceToolLabel(slotState.tool)}`"
+                :aria-label="`Rileggi RFID di ${aceToolLabel(slotState.tool)}`"
                 @click="aceSend(scanCommand, scanLoading)">
                 <v-icon small>{{ mdiRefresh }}</v-icon>
             </v-btn>
@@ -232,7 +232,7 @@ export default class AceSlotCard extends Mixins(AceMixin) {
             ? `~${left.remaining_g} g, ${Math.round(left.remaining_m)} di ${Math.round(left.total_m)} m` +
               (left.source === 'klipper' ? ' (stima Klipper)' : '')
             : ''
-        const parts = [`T${slot.tool}`, this.aceSlotMaterial(slot), slot.brand, slot.sku, remaining]
+        const parts = [this.aceToolLabel(slot.tool), this.aceSlotMaterial(slot), slot.brand, slot.sku, remaining]
         return parts.filter(Boolean).join(' · ')
     }
 
