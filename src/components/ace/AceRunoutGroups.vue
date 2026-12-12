@@ -48,7 +48,7 @@
                 <span class="ace-runout-group-name">{{ group.material }}</span>
                 <span v-if="group.key === activeGroupKey" class="ace-runout-inuse">attivo</span>
                 <span class="ace-runout-group-note">
-                    {{ group.steps.length }} bobine · {{ group.manual ? 'ordine personalizzato' : 'ordine degli slot' }}
+                    {{ group.steps.length }} bobine · {{ group.note }}
                 </span>
                 <v-spacer />
                 <v-btn
@@ -117,7 +117,7 @@
                         x-small
                         text
                         :disabled="!group.manual"
-                        title="Torna all'ordine degli slot"
+                        title="Torna all'ordine automatico (prima la bobina più vuota)"
                         @click="resetOrder(group)">
                         Automatico
                     </v-btn>
@@ -159,6 +159,7 @@ interface RunoutGroupView {
     material: string
     color: string
     manual: boolean
+    note: string
     steps: RunoutStep[]
 }
 
@@ -199,6 +200,12 @@ export default class AceRunoutGroups extends Mixins(AceMixin) {
             material: group.material,
             color: group.color,
             manual: group.strategy === 'manual_order',
+            note:
+                group.strategy === 'manual_order'
+                    ? 'ordine personalizzato'
+                    : group.strategy === 'remaining_order'
+                      ? 'prima la più vuota'
+                      : 'ordine degli slot',
             steps: group.slots.map((tool) => this.step(tool)),
         }))
     }

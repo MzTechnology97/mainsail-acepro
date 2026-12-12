@@ -170,7 +170,8 @@ export interface AceStats {
     input_losses?: number
 }
 
-export type AceRunoutStrategy = 'manual_order' | 'slot_order' | 'chain'
+// remaining_order: automatic, emptiest spool first (slot_order from older drivers)
+export type AceRunoutStrategy = 'manual_order' | 'remaining_order' | 'slot_order' | 'chain'
 
 /** Two or more ready spools with the same material and colour. */
 export interface AceRunoutGroup {

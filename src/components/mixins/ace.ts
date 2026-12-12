@@ -110,11 +110,11 @@ export default class AceMixin extends Mixins(BaseMixin) {
         return Array.isArray(groups) ? groups : []
     }
 
-    /** Position of a tool in its group, only where the user set the order (K2 runout_rank). */
+    /** Position of a tool in its group: the user's order or the emptiest spool first (K2 runout_rank). */
     get aceRunoutRanks(): Record<number, number> {
         const ranks: Record<number, number> = {}
         for (const group of this.aceRunoutGroups) {
-            if (group.strategy !== 'manual_order') continue
+            if (group.strategy !== 'manual_order' && group.strategy !== 'remaining_order') continue
             group.slots.forEach((tool, index) => (ranks[tool] = index))
         }
         return ranks
