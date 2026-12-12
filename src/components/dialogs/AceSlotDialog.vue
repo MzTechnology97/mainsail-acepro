@@ -737,7 +737,8 @@ export default class AceSlotDialog extends Mixins(AceMixin) {
     }
 
     get canAssist(): boolean {
-        return this.klipperReadyForGui && this.aceEnabled && !(this.printerIsPrinting && !this.feeding)
+        // allowed while paused: the assist helps hand extrusion, and RESUME keeps it on
+        return this.klipperReadyForGui && this.aceEnabled && !(this.printerIsPrintingOnly && !this.feeding)
     }
 
     get moveBlockedReason(): string {
