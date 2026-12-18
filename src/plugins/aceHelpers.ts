@@ -567,11 +567,12 @@ function compareTuples(a: number[], b: number[]): number {
 /**
  * Best ready spool for every sliced filament (K2 suggest_mapping). Material and colour must both match,
  * or the material plus the exact slicer preset name; a filament without such a spool stays unmapped.
- * Equal spools follow the user's runout order. Each spool is used once while possible, then shared.
+ * Equal spools: the brand of the sliced preset first, then the user's runout order.
+ * Each spool is used once while possible, then shared.
  */
 export function aceAutoMatch(rows: AceSourceRow[], slots: AceSlotTarget[]): AceToolMapping {
     const ready = slots.filter((s) => !s.disabled)
-    // [bucket, score, no rank, rank, slot != tool, slot, tool]
+    // [bucket, score, other brand, no rank, rank, slot != tool, slot, tool]
     const candidates: number[][] = []
     for (const row of rows) {
         for (const slot of ready) {
@@ -590,9 +591,13 @@ export function aceAutoMatch(rows: AceSourceRow[], slots: AceSlotTarget[]): AceT
                 score = 0.2 + material
             } else continue
             const rank = slot.runoutRank ?? null
+            // shortcut: the brand is read from the preset name (OrcaSlicer names start with the vendor);
+            // Moonraker's metadata has no filament_vendor
+            const brand = materialKey(slot.brand)
             candidates.push([
                 bucket,
                 score,
+                brand && materialKey(row.name).startsWith(brand) ? 0 : 1,
                 rank === null ? 1 : 0,
                 rank ?? 0,
                 slot.tool !== row.tool ? 1 : 0,

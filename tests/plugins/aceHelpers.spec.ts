@@ -342,6 +342,16 @@ describe('aceHelpers', () => {
         expect(aceAutoMatch([row(0, '#FFFFFF', 'PLA', 'Sunlu PLA')], named)).toEqual({ 0: 1 })
     })
 
+    it('prefers the spool of the sliced brand among equal spools', () => {
+        // 12-18: SUNLU PETG sliced, the CC3D PBT (profile PETG) in the lower slot was chosen
+        const slots = [
+            target(1, '#000000', 'PETG', false, { brand: 'CC3D' }),
+            target(2, '#000000', 'PETG', false, { brand: 'SUNLU' }),
+        ]
+        expect(aceAutoMatch([row(0, '#000000', 'PETG', 'SUNLU Matte HS PETG @SV08')], slots)).toEqual({ 0: 2 })
+        expect(aceAutoMatch([row(0, '#000000', 'PETG', 'Generic PETG')], slots)).toEqual({ 0: 1 })
+    })
+
     it('gives every filament its own spool first, then shares', () => {
         const rows = [row(0, '#FF0000', 'PLA'), row(1, '#FF0000', 'PLA')]
         expect(aceAutoMatch(rows, [target(2, '#FF0000', 'PLA'), target(3, '#FF0000', 'PLA')])).toEqual({
