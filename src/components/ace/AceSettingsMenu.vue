@@ -183,6 +183,11 @@ export default class AceSettingsMenu extends Mixins(AceMixin) {
             hint: "L'estrusore forma la punta ed estrae il filamento da solo, poi l'ACE ritrae",
         },
         {
+            name: 'orbiter_follow',
+            label: "ACE che segue l'estrusore nello scarico (prova)",
+            hint: "Con 'ACE fermo': mentre l'estrusore ritrae, l'ACE riavvolge solo quanto l'estrusore ha già ritirato",
+        },
+        {
             name: 'slot_pa',
             label: 'Pressure advance della bobina',
             hint: 'Al caricamento usa il PA del filamento in libreria (altrimenti quello di printer.cfg); un PA nel G-code vince',
