@@ -6,12 +6,18 @@ import { ServerHistoryStateJob } from '@/store/server/history/types'
 import { GuiNotificationState } from '@/store/gui/notifications/types'
 import { FileStateFile, FileStateGcodefile } from '@/store/files/types'
 import { GuiNavigationState } from '@/store/gui/navigation/types'
-import { AceFilament, AceLayout, AceSavedMapping, AceToolMapping } from '@/types/ace'
+import { AceLayout, AceLegacyFilament, AceOrcaPreset, AceSavedMapping, AceToolMapping } from '@/types/ace'
 
 export interface GuiState {
     ace: {
-        /** Filament library: profiles for manual slot assignment and RFID SKU lookup. */
-        filaments: AceFilament[]
+        /** Old Mainsail-side filament library, replaced by the driver's; only read to import it once. */
+        filaments: AceLegacyFilament[]
+        /** Set once the old library was imported into the driver's (or the import was declined). */
+        filamentsMigrated: boolean
+        /** Brands added in the filament library's brand manager. */
+        customBrands: string[]
+        /** The user's own OrcaSlicer presets, shown by name in the preset pickers. */
+        customOrcaPresets: AceOrcaPreset[]
         layout: AceLayout
         /** Spool mappings saved by name in the print start dialog. */
         mapPresets: AceSavedMapping[]

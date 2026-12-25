@@ -26,7 +26,7 @@
 
         <v-btn small text color="primary" @click="advanced = !advanced">
             <v-icon left small>{{ mdiPalette }}</v-icon>
-            {{ advanced ? 'Hide custom color' : 'Custom color' }}
+            {{ advanced ? 'Nascondi colore personalizzato' : 'Colore personalizzato' }}
         </v-btn>
 
         <v-expand-transition>
@@ -50,41 +50,48 @@ import { VColorPickerColor } from '@/types/vuetify'
 @Component
 export default class AceColorPicker extends Vue {
     @Prop({ type: String, default: '#808080' }) readonly value!: string
-    @Prop({ type: String, default: 'Color' }) readonly label!: string
+    @Prop({ type: String, default: 'Colore' }) readonly label!: string
 
     mdiCheck = mdiCheck
     mdiPalette = mdiPalette
     advanced = false
 
     readonly presetColors = [
-        '#FFFFFF',
-        '#F2EFCE',
-        '#B1BEC6',
-        '#808080',
-        '#474747',
-        '#000000',
-        '#E62E2E',
-        '#EE2862',
-        '#AE2E65',
+        '#25C4DA',
+        '#0099A7',
+        '#0B359A',
+        '#0A4AB6',
+        '#11B6EE',
+        '#90C6F5',
         '#FA7C0C',
         '#F7B30F',
-        '#F8E911',
-        '#72E115',
-        '#54B351',
-        '#1D822D',
-        '#006764',
-        '#42B5AE',
-        '#25C4DA',
-        '#11B6EE',
-        '#0A4AB6',
-        '#0B359A',
-        '#611C8B',
-        '#8D60C7',
-        '#B287C9',
-        '#E83D89',
+        '#E5C20F',
         '#B18F2E',
         '#8D766D',
         '#6C4E43',
+        '#E62E2E',
+        '#EE2862',
+        '#EA2A2B',
+        '#E83D89',
+        '#AE2E65',
+        '#611C8B',
+        '#8D60C7',
+        '#B287C9',
+        '#006764',
+        '#018D80',
+        '#42B5AE',
+        '#1D822D',
+        '#54B351',
+        '#72E115',
+        '#474747',
+        '#668798',
+        '#B1BEC6',
+        '#58636E',
+        '#F8E911',
+        '#F6D311',
+        '#F2EFCE',
+        '#FFFFFF',
+        '#000000',
     ]
 
     get normalizedValue(): string {

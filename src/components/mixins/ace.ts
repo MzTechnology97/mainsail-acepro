@@ -14,16 +14,14 @@ import {
     AceUnit,
 } from '@/types/ace'
 import {
-    aceFilamentLabel,
-    aceFindBySku,
     aceNormalizeSlots,
-    aceRgbToHex,
-    aceSetSlotCommand,
+    aceProfileForSku,
     aceSlotColor,
-    aceSlotDiffersFrom,
     aceSlotIsEmpty,
     aceSlotIsRfid,
     aceSlotMaterial,
+    aceSortFilaments,
+    aceTagPrefill,
 } from '@/plugins/aceHelpers'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -35,7 +33,7 @@ export const aceUi = Vue.observable({
     library: { show: false, prefill: null as Partial<AceFilament> | null },
     cutterWizard: false,
     health: false,
-    confirm: { show: false, title: '', text: '', gcode: '' },
+    confirm: { show: false, title: '', text: '', gcode: '', loading: 'ace_command' },
 })
 
 @Component
@@ -59,6 +57,13 @@ export default class AceMixin extends Mixins(BaseMixin) {
         return this.aceManager?.ace_pro_enabled === true
     }
 
+    /** The external spool (fed straight to the toolhead with the ACE off) as a slot, unit -1. */
+    get aceExternalSlot(): AceSlot | null {
+        const ext = this.aceManager?.external_spool
+        if (!ext || typeof ext.tool !== 'number') return null
+        return { ...ext, index: 0, tool: ext.tool, status: ext.status || 'empty' }
+    }
+
     get aceUnits(): AceUnit[] {
         const count = Math.max(1, Number(this.aceManager?.ace_instances) || 1)
         const units: AceUnit[] = []
@@ -73,15 +78,22 @@ export default class AceMixin extends Mixins(BaseMixin) {
         return this.aceUnits.flatMap((unit) => this.aceUnitSlots(unit).map((slot) => ({ unit, slot })))
     }
 
+    /** User-facing name of an ACE tool: its slot (1-based), not the T number. */
+    aceToolLabel(tool: number | null | undefined): string {
+        const entry = this.aceAllSlots.find(({ slot }) => slot.tool === tool)
+        if (!entry) return `T${tool}`
+        const slot = `Slot ${entry.slot.index + 1}`
+        return this.aceUnits.length > 1 ? `ACE ${entry.unit.index + 1} ${slot}` : slot
+    }
+
     get aceSlotTargets(): AceSlotTarget[] {
-        const many = this.aceUnits.length > 1
-        return this.aceAllSlots.map(({ unit, slot }) => {
+        return this.aceAllSlots.map(({ slot }) => {
             const empty = aceSlotIsEmpty(slot)
             const material = aceSlotMaterial(slot)
             const temp = slot.temp && !empty ? ` · ${slot.temp}°C` : ''
             return {
                 tool: slot.tool,
-                text: `T${slot.tool} · ${empty ? 'empty' : material}${temp}${many ? ` (ACE ${unit.index + 1})` : ''}`,
+                text: `${this.aceToolLabel(slot.tool)} · ${empty ? 'vuoto' : material}${temp}`,
                 color: aceSlotColor(slot),
                 type: empty ? '' : slot.material || material,
                 disabled: empty,
@@ -98,11 +110,11 @@ export default class AceMixin extends Mixins(BaseMixin) {
         return Array.isArray(groups) ? groups : []
     }
 
-    /** Position of a tool in its group, only where the user set the order (K2 runout_rank). */
+    /** Position of a tool in its group: the user's order or the emptiest spool first (K2 runout_rank). */
     get aceRunoutRanks(): Record<number, number> {
         const ranks: Record<number, number> = {}
         for (const group of this.aceRunoutGroups) {
-            if (group.strategy !== 'manual_order') continue
+            if (group.strategy !== 'manual_order' && group.strategy !== 'remaining_order') continue
             group.slots.forEach((tool, index) => (ranks[tool] = index))
         }
         return ranks
@@ -132,8 +144,10 @@ export default class AceMixin extends Mixins(BaseMixin) {
             .join(', ')
     }
 
+    /** The driver's filament library (system catalog and user profiles), custom profiles first. */
     get aceLibrary(): AceFilament[] {
-        return this.$store.state.gui.ace?.filaments ?? []
+        const filaments = this.aceManager?.filaments
+        return isObject(filaments) ? aceSortFilaments(Object.values(filaments)) : []
     }
 
     get aceLayout(): AceLayout {
@@ -215,37 +229,18 @@ export default class AceMixin extends Mixins(BaseMixin) {
         return aceSlotMaterial(slot)
     }
 
+    /** Library profile the driver applies for the slot's tag (same SKU matching as the driver). */
     aceRfidProfile(slot: AceSlot): AceFilament | null {
-        return aceSlotIsRfid(slot) ? aceFindBySku(this.aceLibrary, slot.sku) : null
-    }
-
-    aceRfidNeedsApply(slot: AceSlot): boolean {
-        const profile = this.aceRfidProfile(slot)
-        return profile !== null && aceSlotDiffersFrom(slot, profile)
+        return aceSlotIsRfid(slot) ? aceProfileForSku(this.aceLibrary, slot.sku) : null
     }
 
     aceRfidUnknown(slot: AceSlot): boolean {
         return aceSlotIsRfid(slot) && !!slot.sku && this.aceRfidProfile(slot) === null
     }
 
-    aceProfileLabel(profile: AceFilament | null): string {
-        return profile ? aceFilamentLabel(profile) || profile.material : ''
-    }
-
-    aceApplyProfile(slot: AceSlot, profile: AceFilament | null): void {
-        if (!profile) return
-        this.aceSend(aceSetSlotCommand(slot.tool, profile), `ace_slot_${slot.tool}`)
-    }
-
+    /** Opens the library on a new profile prefilled from the tag. */
     aceAddTagToLibrary(slot: AceSlot): void {
-        const known = !!slot.material && slot.material !== 'Unknown'
-        this.aceOpenLibrary({
-            brand: slot.brand ?? '',
-            material: known ? slot.material : 'PLA',
-            name: known ? slot.material : '',
-            color: aceRgbToHex(slot.color),
-            rfidSkus: slot.sku ? [slot.sku] : [],
-        })
+        this.aceOpenLibrary(aceTagPrefill(slot))
     }
 
     aceOpenSlot(unit: number, slot: number): void {
@@ -256,8 +251,36 @@ export default class AceMixin extends Mixins(BaseMixin) {
         aceUi.library = { show: true, prefill }
     }
 
-    aceConfirm(title: string, text: string, gcode: string): void {
-        aceUi.confirm = { show: true, title, text, gcode }
+    aceConfirm(title: string, text: string, gcode: string, loading = 'ace_command'): void {
+        aceUi.confirm = { show: true, title, text, gcode, loading }
+    }
+
+    get aceCanUnload(): boolean {
+        return this.aceCanMove && this.aceCurrentTool >= 0
+    }
+
+    aceUnloadCurrent(): void {
+        this.aceConfirm(
+            'Scarica tool',
+            `Scaricare T${this.aceCurrentTool} riportandolo nell'ACE?`,
+            'ACE_CHANGE_TOOL TOOL=-1',
+            'ace_unload'
+        )
+    }
+
+    /** Units whose firmware reads RFID tags on demand (OpenACE scan jobs). */
+    get aceRfidScanUnits(): AceUnit[] {
+        return this.aceUnits.filter((unit) => !!unit.state.firmware_features?.fa_rfid_scan_jobs)
+    }
+
+    // The firmware refuses a scan it cannot do safely (e.g. a loaded slot on the shared path), so only these block it.
+    get aceCanRfidScan(): boolean {
+        return this.klipperReadyForGui && !this.printerIsPrinting
+    }
+
+    aceScanAllRfid(): void {
+        const gcode = this.aceRfidScanUnits.map((unit) => `ACE_SCAN_RFID INSTANCE=${unit.index} ALL=1`).join('\n')
+        if (gcode) this.aceSend(gcode, 'ace_rfid_scan')
     }
 
     aceSend(gcode: string, loading = 'ace_command'): void {

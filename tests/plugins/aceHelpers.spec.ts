@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     aceAutoMatch,
+    aceColorOutline,
     aceColorCost,
     aceDefaultTemp,
     aceDryerRemainSeconds,
@@ -8,7 +9,9 @@ import {
     aceDryPlan,
     aceDryPresetFor,
     aceFileRows,
-    aceFindBySku,
+    aceFilamentDeleteCommand,
+    aceFilamentIdValid,
+    aceFilamentSetCommand,
     aceFormatDuration,
     aceFormatMinutes,
     aceGentlestPreset,
@@ -16,30 +19,43 @@ import {
     aceIsValidMapping,
     aceMapString,
     aceMaterialCost,
-    aceNewFilamentId,
+    aceMigrationCommands,
     aceNormalizeSlots,
     aceParamValue,
+    aceProfileForSku,
+    aceQuote,
     aceRgbToHex,
     aceRowQuality,
     aceRowWarnings,
     aceSetSlotCommand,
+    aceSlotAssignCommand,
     aceSlotColor,
-    aceSlotDiffersFrom,
     aceSlotMaterial,
+    aceSuggestFilamentId,
+    aceTagPrefill,
     aceToolMapCommand,
 } from '@/plugins/aceHelpers'
 import { AceFilament, AceSlot, AceSlotTarget } from '@/types/ace'
 
-const pla: AceFilament = {
-    id: 'f1',
-    brand: 'Bambu Lab',
-    name: 'PLA Matte',
+const profile = (id: string, extra: Partial<AceFilament> = {}): AceFilament => ({
+    id,
     material: 'PLA',
     color: '#FFFFFF',
-    temp: 210,
-    preset: 'Bambu PLA Matte @SV08',
-    rfidSkus: ['A01-K1'],
-}
+    brand: '',
+    name: '',
+    target_temp: 210,
+    min_temp: null,
+    max_temp: null,
+    bed_temp: null,
+    pressure_advance: null,
+    max_flow: null,
+    nominal_length_m: null,
+    rfid_codes: [],
+    aliases: [],
+    spoolman_id: null,
+    source: 'user',
+    ...extra,
+})
 
 const slot: AceSlot = {
     index: 0,
@@ -80,6 +96,9 @@ describe('aceHelpers', () => {
         expect(aceSetSlotCommand(2, { material: 'PLA Matte', color: '#FF0000', temp: 205, preset: 'My "PLA"' })).toBe(
             'ACE_SET_SLOT T=2 MATERIAL="PLA_Matte" COLOR="255,0,0" TEMP=205 FILAMENT_SETTINGS_ID="My PLA"'
         )
+        expect(aceSetSlotCommand(1, { material: 'PLA', color: '#FFFFFF', temp: 210, preset: 'A #1; *x\\' })).toBe(
+            'ACE_SET_SLOT T=1 MATERIAL="PLA" COLOR="255,255,255" TEMP=210 FILAMENT_SETTINGS_ID="A 1 x"'
+        )
         expect(aceSetSlotCommand(0, { material: 'PETG', color: '#000000', temp: 240 })).toBe(
             'ACE_SET_SLOT T=0 MATERIAL="PETG" COLOR="0,0,0" TEMP=240'
         )
@@ -98,6 +117,7 @@ describe('aceHelpers', () => {
         expect(slots[0].status).toBe('unknown')
         expect(aceSlotColor({ status: 'empty', color: [1, 2, 3] })).toBe('#5A5A5A')
         expect(aceSlotMaterial({ status: 'ready', material: 'PLA', custom_name: 'Sunlu PLA' })).toBe('Sunlu PLA')
+        expect(aceSlotMaterial({ status: 'ready' })).toBe('Sconosciuto')
         expect(aceSlotMaterial({ status: 'empty' })).toBe('')
     })
 
@@ -137,21 +157,114 @@ describe('aceHelpers', () => {
         expect(aceDefaultTemp('Foo')).toBe(210)
     })
 
-    it('resolves RFID SKUs to library profiles', () => {
-        expect(aceFindBySku([pla], ' a01-k1 ')?.id).toBe('f1')
-        expect(aceFindBySku([pla], 'A00-N1')).toBeNull()
-        expect(aceFindBySku([pla], undefined)).toBeNull()
+    it('quotes user text the way Klipper parses it', () => {
+        expect(aceQuote(' Bambu "Lab" #1; x*y\\ ')).toBe('"Bambu Lab 1 xy"')
+        expect(aceQuote(undefined)).toBe('""')
     })
 
-    it('detects when a slot already matches a profile', () => {
-        expect(aceSlotDiffersFrom({ ...slot, custom_name: 'Bambu PLA Matte @SV08' }, pla)).toBe(false)
-        // the ACE decodes Bambu Lab tag temperatures wrongly
-        expect(aceSlotDiffersFrom({ ...slot, temp: 975 }, pla)).toBe(true)
+    it('builds ACE_FILAMENT_SET with only the given fields', () => {
+        expect(
+            aceFilamentSetCommand('u0001', {
+                material: 'PLA',
+                color: '#ff8000',
+                brand: 'Sunlu "Pro"',
+                name: 'PLA Matte #2',
+                target_temp: 214.6,
+                min_temp: null,
+                pressure_advance: 0.04,
+                rfid_codes: ['a00-k1', ' A00 ', 'a00-k1', 'B,C'],
+                orca_id: 'GFL99',
+            })
+        ).toBe(
+            'ACE_FILAMENT_SET ID=U0001 MATERIAL="PLA" COLOR=FF8000 BRAND="Sunlu Pro" NAME="PLA Matte 2" TEMP=215 ' +
+                'MIN_TEMP= PA=0.04 RFID_CODES="A00-K1,A00,BC" ORCA_ID="GFL99" SOURCE=user'
+        )
+        expect(aceFilamentSetCommand('U0002', { brand: '' })).toBe('ACE_FILAMENT_SET ID=U0002 BRAND="" SOURCE=user')
+        expect(aceFilamentSetCommand('U0002', { color: '' })).toBe('ACE_FILAMENT_SET ID=U0002 COLOR= SOURCE=user')
+        expect(() => aceFilamentSetCommand('BAD ID', {})).toThrow()
+        expect(() => aceFilamentSetCommand('A#1', {})).toThrow()
     })
 
-    it('creates unique profile ids', () => {
-        expect(aceNewFilamentId([pla])).toBe('f2')
-        expect(aceNewFilamentId([pla, { ...pla, id: 'f2' }])).toBe('f3')
+    it('builds the slot and delete commands', () => {
+        expect(aceSlotAssignCommand(3, 'bbl-pla-basic')).toBe('ACE_SLOT_ASSIGN T=3 ID="BBL-PLA-BASIC"')
+        expect(aceSlotAssignCommand(0, 'U0001', '#00ff00', true)).toBe(
+            'ACE_SLOT_ASSIGN T=0 ID="U0001" COLOR=00FF00 LINK_TAG=1'
+        )
+        expect(aceSlotAssignCommand(0, 'U0001', 'bad')).toBe('ACE_SLOT_ASSIGN T=0 ID="U0001"')
+        expect(aceFilamentDeleteCommand('u0003')).toBe('ACE_FILAMENT_DELETE ID="U0003"')
+    })
+
+    it('validates and suggests profile IDs', () => {
+        expect(aceFilamentIdValid('gen-pla')).toBe(true)
+        expect(aceFilamentIdValid('A B')).toBe(false)
+        expect(aceFilamentIdValid('A=B')).toBe(false)
+        expect(aceFilamentIdValid('x'.repeat(65))).toBe(false)
+        expect(aceSuggestFilamentId([])).toBe('U0001')
+        expect(aceSuggestFilamentId(['u0001', 'U0003', 'GEN-PLA'])).toBe('U0002')
+    })
+
+    it('matches tag SKUs like the driver', () => {
+        const series = profile('BBL-PLA-BASIC', { source: 'system', rfid_codes: ['A00'] })
+        const exactSystem = profile('BBL-PLA-MATTE', { source: 'system', rfid_codes: ['A01-K1'] })
+        const user = profile('U0001', { rfid_codes: ['a01-k1'] })
+        const alias = profile('U0002', { aliases: ['SUNLU-PLA'] })
+        const library = [series, exactSystem, user, alias]
+        expect(aceProfileForSku(library, ' a01-k1 ')?.id).toBe('U0001') // user profiles before system ones
+        expect(aceProfileForSku([series, exactSystem], 'A01-K1')?.id).toBe('BBL-PLA-MATTE')
+        expect(aceProfileForSku(library, 'A00-W1')?.id).toBe('BBL-PLA-BASIC') // series before the first '-'
+        expect(aceProfileForSku(library, 'sunlu-pla')?.id).toBe('U0002')
+        expect(aceProfileForSku(library, 'u0001')?.id).toBe('U0001')
+        expect(aceProfileForSku(library, 'B00-K0')).toBeNull()
+        expect(aceProfileForSku(library, undefined)).toBeNull()
+    })
+
+    it('prefills a profile from an unknown tag', () => {
+        const tag: AceSlot = {
+            ...slot,
+            rfid: true,
+            sku: 'a50-k0',
+            brand: 'Bambu Lab',
+            temp: 975,
+            extruder_temp: { min: 190, max: 230 },
+        }
+        expect(aceTagPrefill(tag)).toEqual({
+            brand: 'Bambu Lab',
+            name: '',
+            material: 'PLA',
+            color: '#FFFFFF',
+            rfid_codes: ['A50-K0'],
+            target_temp: null,
+            min_temp: 190,
+            max_temp: 230,
+        })
+        expect(aceTagPrefill({ ...tag, material: 'Unknown', temp: 220 })).toMatchObject({
+            material: 'PLA',
+            target_temp: 220,
+        })
+    })
+
+    it('imports the old Mainsail library under new IDs', () => {
+        const commands = aceMigrationCommands(
+            [
+                {
+                    id: 'f1',
+                    brand: 'Bambu Lab',
+                    name: '',
+                    material: 'PLA',
+                    color: '#FFFFFF',
+                    temp: 210,
+                    preset: 'ignored',
+                    rfidSkus: ['A01-K1'],
+                    minTemp: 190,
+                },
+                { id: 'f2', brand: '', name: 'x', material: ' ', color: '', temp: 200 },
+            ],
+            ['U0001']
+        )
+        expect(commands).toEqual([
+            'ACE_FILAMENT_SET ID=U0002 MATERIAL="PLA" COLOR=FFFFFF BRAND="Bambu Lab" NAME="PLA" TEMP=210 MIN_TEMP=190 ' +
+                'RFID_CODES="A01-K1" SOURCE=user',
+        ])
     })
 
     it('reads the filaments of a sliced file', () => {
@@ -183,14 +296,14 @@ describe('aceHelpers', () => {
         expect(aceMapString(mapping)).toBe('0:2')
         expect(aceIsValidMapping(rows, mapping, slots)).toBe(true)
         expect(aceIsValidMapping(rows, { 0: 3, 1: 1 }, slots)).toBe(false)
-        expect(aceRowWarnings(rows[0], rows, { 0: 3, 1: 1 }, slots)).toEqual(['This slot is empty.'])
+        expect(aceRowWarnings(rows[0], rows, { 0: 3, 1: 1 }, slots)).toEqual(['Questo slot è vuoto.'])
         expect(aceRowWarnings(rows[0], rows, { 0: 1, 1: 1 }, slots)).toEqual([
-            'Different material (PLA).',
-            'Color differs from the sliced color.',
-            'Same spool as T1.',
+            'Materiale diverso (PLA).',
+            'Il colore è diverso da quello del file.',
+            'Stessa bobina di T1.',
         ])
-        expect(aceRowWarnings(rows[0], rows, { 1: 1 }, slots)).toEqual(['Not mapped: prints on T0 as sliced.'])
-        expect(aceRowQuality(rows[0], mapping, slots)).toEqual({ kind: 'exact', text: 'Same material and colour' })
+        expect(aceRowWarnings(rows[0], rows, { 1: 1 }, slots)).toEqual(['Non mappato: stampa su T0 come nel file.'])
+        expect(aceRowQuality(rows[0], mapping, slots)).toEqual({ kind: 'exact', text: 'Stesso materiale e colore' })
         expect(aceRowQuality(rows[0], {}, slots).kind).toBe('none')
     })
 
@@ -205,7 +318,7 @@ describe('aceHelpers', () => {
         expect(aceAutoMatch(rows, slots)).toEqual({})
         expect(aceRowQuality(rows[0], { 0: 0 }, slots)).toEqual({
             kind: 'other',
-            text: 'Material variant: PETG on PETG-CF',
+            text: 'Variante di materiale: PETG su PETG-CF',
         })
     })
 
@@ -227,6 +340,16 @@ describe('aceHelpers', () => {
         // an exact preset name still beats the order
         const named = ranked.map((s) => (s.tool === 1 ? { ...s, name: 'Sunlu PLA' } : s))
         expect(aceAutoMatch([row(0, '#FFFFFF', 'PLA', 'Sunlu PLA')], named)).toEqual({ 0: 1 })
+    })
+
+    it('prefers the spool of the sliced brand among equal spools', () => {
+        // 12-18: SUNLU PETG sliced, the CC3D PBT (profile PETG) in the lower slot was chosen
+        const slots = [
+            target(1, '#000000', 'PETG', false, { brand: 'CC3D' }),
+            target(2, '#000000', 'PETG', false, { brand: 'SUNLU' }),
+        ]
+        expect(aceAutoMatch([row(0, '#000000', 'PETG', 'SUNLU Matte HS PETG @SV08')], slots)).toEqual({ 0: 2 })
+        expect(aceAutoMatch([row(0, '#000000', 'PETG', 'Generic PETG')], slots)).toEqual({ 0: 1 })
     })
 
     it('gives every filament its own spool first, then shares', () => {
@@ -266,5 +389,13 @@ describe('aceHelpers', () => {
             { unit: 0, preset: expect.objectContaining({ id: 'pla' }), tools: [0, 1] },
             { unit: 1, preset: expect.objectContaining({ id: 'abs' }), tools: [5] },
         ])
+    })
+})
+
+describe('aceColorOutline', () => {
+    it('outlines black and white filament, not mid colours', () => {
+        expect(aceColorOutline('#000000')).toBe('rgba(255, 255, 255, 0.45)')
+        expect(aceColorOutline('#FFFFFF')).toBe('rgba(0, 0, 0, 0.35)')
+        expect(aceColorOutline('#FF0000')).toBe('transparent')
     })
 })

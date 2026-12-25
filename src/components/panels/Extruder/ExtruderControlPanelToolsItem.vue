@@ -1,7 +1,7 @@
 <template>
     <v-btn :disabled="printerIsPrintingOnly" dense class="flex-grow-1 px-0" :style="buttonStyle" @click="changeTool">
         <span v-if="color != null" class="_extruderColorState mr-1" :style="dotStyle" />
-        {{ name.toUpperCase() }}
+        {{ label }}
     </v-btn>
 </template>
 
@@ -9,13 +9,21 @@
 import { Component, Mixins, Prop } from 'vue-property-decorator'
 import BaseMixin from '@/components/mixins/base'
 import ControlMixin from '@/components/mixins/control'
+import AceMixin from '@/components/mixins/ace'
 import { ServerSpoolmanStateSpool } from '@/store/server/spoolman/types'
 
 @Component({
     components: {},
 })
-export default class ExtruderControlPanel extends Mixins(BaseMixin, ControlMixin) {
+export default class ExtruderControlPanel extends Mixins(BaseMixin, ControlMixin, AceMixin) {
     @Prop({ type: String }) name!: string
+
+    get label() {
+        // ACE tools show their slot (Slot N); other macros keep their name
+        const tool = /^t(\d+)$/i.exec(this.name ?? '')
+        const ace = tool && this.aceAllSlots.some(({ slot }) => slot.tool === Number(tool[1]))
+        return ace ? this.aceToolLabel(Number(tool[1])) : this.name.toUpperCase()
+    }
 
     get macro() {
         const objectName = Object.keys(this.$store.state.printer).find(

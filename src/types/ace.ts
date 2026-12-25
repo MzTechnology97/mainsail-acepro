@@ -19,9 +19,17 @@ export interface AceSlot {
     temp?: number
     rfid?: boolean | number
     park_state?: string
-    custom_name?: string
+    custom_name?: string // OrcaSlicer preset name of the assigned profile
     sku?: string
     brand?: string
+    name?: string
+    filament_id?: string // library profile on the slot
+    source?: 'library' | 'rfid' | 'manual' | string
+    orca_filament_id?: string
+    extruder_temp?: { min?: number; max?: number }
+    hotbed_temp?: { min?: number; max?: number }
+    total?: number
+    current?: number
 }
 
 export interface AceInstanceState {
@@ -46,8 +54,16 @@ export interface AceInstanceState {
     input_presence?: (number | null)[] // per slot: 1 filament at the input, 0 none, null unknown
     last_input_loss?: AceInputLoss | null
     firmware_features?: Record<string, number>
+    rfid_job?: AceRfidJob // OpenACE RFID scan jobs (fa_rfid_scan_jobs); {} when no job was read
     diagnostics?: AceDiagnostics
     runtime_saved?: Record<string, number> // runtime settings saved from Mainsail, written at every connect
+}
+
+/** Last read of the firmware's RFID scan jobs. */
+export interface AceRfidJob {
+    scan_id?: number
+    pending_mask?: number // bit n: slot n waits for its scan
+    active_slot_plus1?: number // slot being read + 1, 0 none
 }
 
 /** fa_arm_status: what the ACE itself says about feed assist. */
@@ -154,7 +170,8 @@ export interface AceStats {
     input_losses?: number
 }
 
-export type AceRunoutStrategy = 'manual_order' | 'slot_order' | 'chain'
+// remaining_order: automatic, emptiest spool first (slot_order from older drivers)
+export type AceRunoutStrategy = 'manual_order' | 'remaining_order' | 'slot_order' | 'chain'
 
 /** Two or more ready spools with the same material and colour. */
 export interface AceRunoutGroup {
@@ -172,6 +189,16 @@ export interface AceRunout {
     strategy: AceRunoutStrategy
 }
 
+export interface AceSpoolRemaining {
+    total_m: number
+    remaining_m: number
+    remaining_g: number // from the material's generic density
+    percent: number
+    length_source: 'tag' | 'profile' | 'weight' | 'material' | 'manual'
+    source: 'klipper' | 'ace'
+    calibrated?: '' | 'rotation' | 'manual' // how the remaining is known; '' = counted from a full spool
+}
+
 export interface AceManagerState {
     ace_instances?: number
     current_index?: number
@@ -184,6 +211,10 @@ export interface AceManagerState {
     tool_map?: Record<string, number>
     tool_map_file?: string
     tool_map_active?: boolean
+    external_spool?: Partial<AceSlot> & { tool: number } // K2-OpenHost: the slot after the last ACE slot
+    spool_remaining?: Record<string, AceSpoolRemaining> // by global tool, Klipper's estimate
+    print_info?: AcePrintPlan // ACE_PRINT_INFO: the slot each tool of a file would get
+    print_mapping?: AcePrintPlan // ACE_AUTO_TOOL_MAP at the last print start
     endless_chain?: Record<string, number[]>
     runout_order?: number[] // global tools, [] = automatic (slot order)
     runout_groups?: AceRunoutGroup[]
@@ -195,6 +226,12 @@ export interface AceManagerState {
     toolchange_phase?: string
     toolchange_steps?: string[]
     stats?: AceStats
+    /** Filament library of the driver: system catalog plus the user's profiles, by ID. */
+    filaments?: Record<string, AceFilament>
+    filament_library?: AceFilamentLibrary
+    /** OrcaSlicer filament presets usable on this printer. */
+    orca_presets?: AceOrcaPreset[]
+    orca_presets_source?: string
 }
 
 export interface AceUnit {
@@ -202,22 +239,61 @@ export interface AceUnit {
     state: AceInstanceState
 }
 
-/** A filament profile in the ACE library (Moonraker database, namespace mainsail, key ace.filaments). */
+/** A filament profile of the driver's library (printer.ace.filaments). System profiles are read only. */
 export interface AceFilament {
+    id: string
+    material: string
+    color: string // '#RRGGBB' or ''
+    brand: string
+    name: string
+    target_temp: number | null
+    min_temp: number | null
+    max_temp: number | null
+    bed_temp: number | null
+    pressure_advance: number | null
+    max_flow: number | null // mm³/s
+    nominal_length_m: number | null
+    rfid_codes: string[] // tag SKUs, or a series prefix ("A00" matches "A00-xx")
+    aliases: string[]
+    spoolman_id: number | null
+    source: 'system' | 'user' | 'import' | 'rfid'
+    orca_filament_id?: string
+    orca_filament_id_default?: string
+    orca_filament_id_custom?: boolean
+    orca_preset?: string // name of the OrcaSlicer preset with that ID
+}
+
+export interface AceFilamentLibrary {
+    path: string
+    custom_count: number
+    system_count: number
+    error: string // set when the library file is damaged: writes are refused
+}
+
+/** An OrcaSlicer filament preset (printer.ace.orca_presets), or one of the user's own. */
+export interface AceOrcaPreset {
+    id: string
+    name: string
+    type: string
+    vendor: string
+    user?: boolean // kept in Mainsail's settings (gui.ace.customOrcaPresets)
+}
+
+/** A profile of the old Mainsail-side library (gui.ace.filaments), kept only to import it once. */
+export interface AceLegacyFilament {
     id: string
     brand: string
     name: string
     material: string
     color: string // #RRGGBB
-    temp: number // nozzle °C sent to ACE_SET_SLOT
-    preset: string // slicer filament preset name (FILAMENT_SETTINGS_ID), optional
-    rfidSkus: string[] // RFID SKUs (e.g. Bambu Lab "A01-K1") that resolve to this profile
-    minTemp?: number // nozzle °C range of the spool
+    temp: number
+    preset?: string
+    rfidSkus?: string[]
+    minTemp?: number
     maxTemp?: number
     pressureAdvance?: number
-    maxFlow?: number // mm³/s
-    nominalLengthM?: number // filament on a new spool, metres
-    source?: 'import' | 'user'
+    maxFlow?: number
+    nominalLengthM?: number
 }
 
 export interface AceDryPreset {
@@ -259,4 +335,25 @@ export interface AceSlotTarget {
     /** Position in its runout group when the user set the order. */
     runoutRank?: number | null
     loaded?: boolean
+}
+
+export interface AcePrintPlanTool {
+    tool: number
+    material: string
+    name: string
+    color: string
+    slot: number // global tool of the ACE slot (slot 4 = 3)
+    slot_material: string
+    slot_color: string
+    source: 'auto' | 'chosen' | 'replaced' | 'as_sliced' | 'blocked'
+    reason: string | null
+    color_differs: boolean
+}
+
+export interface AcePrintPlan {
+    filename?: string
+    tools?: AcePrintPlanTool[]
+    ok?: boolean
+    error?: string
+    has_slicer_data?: boolean
 }

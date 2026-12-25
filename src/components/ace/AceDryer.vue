@@ -1,7 +1,7 @@
 <template>
     <div class="d-flex align-center flex-wrap ace-dryer">
         <v-icon class="mr-2" :color="iconColor">{{ mdiFan }}</v-icon>
-        <span v-if="!compact" class="text-subtitle-1 font-weight-medium mr-2">Dryer</span>
+        <span v-if="!compact" class="text-subtitle-1 font-weight-medium mr-2">Essiccatore</span>
         <v-chip small label :color="chipColor" :class="{ 'ace-pulse': drying }" class="mr-2 my-1">
             {{ chipText }}
         </v-chip>
@@ -18,7 +18,7 @@
                         :disabled="!canUse"
                         v-bind="attrs"
                         v-on="on">
-                        Presets
+                        Preset
                         <v-icon x-small right>{{ mdiChevronDown }}</v-icon>
                     </v-btn>
                 </template>
@@ -39,7 +39,7 @@
                                 label
                                 color="primary"
                                 class="ml-1">
-                                for this unit
+                                per questa unità
                             </v-chip>
                         </v-list-item-title>
                     </v-list-item>
@@ -49,7 +49,7 @@
                 v-model="dryTemp"
                 :items="tempOptions"
                 suffix="°C"
-                aria-label="Drying temperature"
+                aria-label="Temperatura di essiccazione"
                 dense
                 outlined
                 hide-details
@@ -57,7 +57,7 @@
             <v-select
                 v-model="dryDuration"
                 :items="durationOptions"
-                aria-label="Drying time"
+                aria-label="Durata essiccazione"
                 dense
                 outlined
                 hide-details
@@ -71,7 +71,7 @@
             :disabled="!canUse"
             :loading="loadings.includes(loadingName)"
             @click="toggle">
-            {{ drying ? 'Stop' : 'Dry' }}
+            {{ drying ? 'Ferma' : 'Essicca' }}
         </v-btn>
     </div>
 </template>
@@ -157,11 +157,11 @@ export default class AceDryer extends Mixins(AceMixin) {
     }
 
     get chipText(): string {
-        if (this.state === 'error') return `Error: ${this.dryer.status}`
-        if (!this.drying) return 'Idle'
+        if (this.state === 'error') return `Errore: ${this.dryer.status}`
+        if (!this.drying) return 'Inattivo'
         const remaining = aceFormatDuration(aceDryerRemainSeconds(this.dryer, this.unit.index))
         const temp = this.unit.state.temp ? `${this.unit.state.temp}/` : ''
-        return `${temp}${this.dryer.target_temp ?? '?'}°C · ${remaining} left`
+        return `${temp}${this.dryer.target_temp ?? '?'}°C · ${remaining} rimanenti`
     }
 
     created(): void {
@@ -177,8 +177,8 @@ export default class AceDryer extends Mixins(AceMixin) {
         const instance = this.unit.index
         if (this.drying) {
             this.aceConfirm(
-                'Stop dryer',
-                'Stop drying? This turns off the ACE heater and fans.',
+                'Ferma essiccatore',
+                "Fermare l'essiccazione? Spegne il riscaldatore e le ventole dell'ACE.",
                 `ACE_STOP_DRYING INSTANCE=${instance}`
             )
             return
